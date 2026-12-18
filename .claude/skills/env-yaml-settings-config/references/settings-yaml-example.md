@@ -1,30 +1,29 @@
 # settings.yaml example
 
-Names below are typical; use the project's own services and values. Keys, API keys, endpoints and URLs are not here - they stay in `.env`.
+Section and key names below are illustrations; use the project's own services. Keys, API keys, endpoints and URLs are not here - they stay in `.env`.
 
 ```yaml
 # Non-secret settings. Keys, API keys, endpoints and URLs stay in .env.
 
-# --- Azure OpenAI ---
-azure_openai:
-  api_version: "2024-10-21"
-  chat_deployment: gpt-5-mini
-  embedding_deployment: text-embedding-3-small
+# --- Model service ---
+model:
+  api_version: "2024-01-01"
+  chat_deployment: my-chat-deployment
+  embedding_deployment: my-embedding-deployment
   embedding_dimensions: 1536
 
-# --- Reranker ---
+# --- Reranker (optional) ---
 rerank:
-  deployment: Cohere-rerank-v4.0-fast
+  deployment: my-rerank-deployment
 
-# --- Azure Blob Storage ---
+# --- Object storage ---
 storage:
-  raw_container: raw-documents
-  cleaned_container: cleaned-documents
+  raw_container: raw-files
+  cleaned_container: cleaned-files
 
-# --- Vector store (Qdrant) ---
-qdrant:
-  collection_name: hr_policies
-  noisy_collection_name: hr_policies_noisy_demo
+# --- Vector store ---
+vector_store:
+  collection_name: main_collection
 
 # --- Chunking (ingestion stage) ---
 chunking:
@@ -36,11 +35,10 @@ retrieval:
   top_k: 5
   rerank_candidate_k: 12
 
-# --- LangSmith ---
-langsmith:
-  tracing: true
-  agent_id: hr-policy-agent
-  agent_environment: local
+# --- Tracing (optional) ---
+tracing:
+  enabled: true
+  environment: local
 ```
 
 Matching `config.py` lines:
@@ -55,13 +53,13 @@ Matching `config.py` lines:
     RERANK_CANDIDATE_K = yaml_config["retrieval"]["rerank_candidate_k"]
 ```
 
-Typical `.env` counterpart (names only):
+Typical `.env` counterpart (names only, one endpoint and one key per service):
 
 ```
-AZURE_OPENAI_ENDPOINT=   AZURE_OPENAI_API_KEY=
-AZURE_RERANK_ENDPOINT=   AZURE_RERANK_API_KEY=
-AZURE_STORAGE_ACCOUNT_URL=   AZURE_STORAGE_CONNECTION_STRING=
-QDRANT_URL=   QDRANT_API_KEY=
-LANGSMITH_ENDPOINT=   LANGSMITH_API_KEY=
-APPLICATION_INSIGHTS_CONNECTION_STRING=
+MODEL_ENDPOINT=              MODEL_API_KEY=
+RERANK_ENDPOINT=             RERANK_API_KEY=
+STORAGE_URL=                 STORAGE_CONNECTION_STRING=
+VECTOR_STORE_URL=            VECTOR_STORE_API_KEY=
+TRACING_ENDPOINT=            TRACING_API_KEY=
+TELEMETRY_CONNECTION_STRING=
 ```
