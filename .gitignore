@@ -17,3 +17,7 @@ wheels/
 # Claude Code worktrees and local settings
 .claude/worktrees/
 .claude/settings.local.json
+
+# Software factory run state
+/factory/jobs/
+/factory/features/
