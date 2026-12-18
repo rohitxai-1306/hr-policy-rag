@@ -17,7 +17,7 @@ from azure.storage.blob import BlobServiceClient, ContainerClient
 from langchain_core.documents import Document
 
 from src.core.config import settings
-from src.utils.exceptions import LoadError
+from src.utils.exceptions import DocumentLoadError
 
 logger = logging.getLogger(__name__)
 
@@ -36,16 +36,16 @@ def get_container_client(container_name: str) -> ContainerClient:
 
 
 def _list_blobs(container: ContainerClient, container_name: str, prefix: str | None) -> list:
-    """List blobs, turning a storage failure into a LoadError."""
+    """List blobs, turning a storage failure into a DocumentLoadError."""
     try:
         return list(container.list_blobs(name_starts_with=prefix))
     except AzureError as error:
         logger.error("Could not list blobs", extra={"event": "blob_list_failed", "container": container_name})
-        raise LoadError(f"could not list blobs in container: {container_name}") from error
+        raise DocumentLoadError(f"could not list blobs in container: {container_name}") from error
 
 
 def _download(container: ContainerClient, container_name: str, blob_name: str) -> bytes:
-    """Download one blob, turning a storage failure into a LoadError."""
+    """Download one blob, turning a storage failure into a DocumentLoadError."""
     try:
         return container.download_blob(blob_name).readall()
     except AzureError as error:
@@ -53,7 +53,7 @@ def _download(container: ContainerClient, container_name: str, blob_name: str) -
             "Could not download blob",
             extra={"event": "blob_download_failed", "container": container_name, "blob_name": blob_name},
         )
-        raise LoadError(f"could not download blob: {blob_name}") from error
+        raise DocumentLoadError(f"could not download blob: {blob_name}") from error
 
 
 def extract_policy_category(text: str) -> str:
@@ -124,7 +124,7 @@ def load_processed_documents_from_blob(
                 "Processed record is not valid",
                 extra={"event": "processed_record_invalid", "container": container_name, "blob_name": blob.name},
             )
-            raise LoadError(f"invalid processed record: {blob.name}") from error
+            raise DocumentLoadError(f"invalid processed record: {blob.name}") from error
         documents.append(document)
     logger.info(
         "Loaded processed documents from blob storage",

@@ -1,33 +1,37 @@
-"""The application's own error types."""
+"""The application's own error types.
+
+Every error here inherits from AppError, so a caller can catch AppError to handle
+any of them. Raise them with a short, plain message and `from error` to keep the cause.
+"""
 
 
 class AppError(Exception):
-    """Base class for the application's own errors."""
+    """Base class for all of the application's own errors."""
 
 
 class MissingSettingError(AppError):
-    """A required setting is unset or empty."""
+    """A required setting is not set or is empty."""
 
-    def __init__(self, name: str) -> None:
-        super().__init__(f"missing setting: {name}")
-        self.name = name
+    def __init__(self, setting_name: str) -> None:
+        super().__init__(f"missing setting: {setting_name}")
+        self.setting_name = setting_name
 
 
-class IndexingError(AppError):
-    """The search service could not be set up or could not index."""
+class DocumentLoadError(AppError):
+    """A document could not be read from storage, or its content is not valid."""
 
 
 class InvalidInputError(AppError):
-    """The ingest target does not exist or is not a supported file type."""
+    """The file or folder given to ingest does not exist or is not a supported type."""
 
 
-class LoadError(AppError):
-    """A document file could not be loaded."""
+class IndexingError(AppError):
+    """The vector store could not be set up, or the chunks could not be indexed."""
 
 
-class UnknownDocumentError(AppError):
-    """No document that is not deleted is stored under the given file name or URL."""
+class DocumentNotFoundError(AppError):
+    """No stored document matches the given file name or URL."""
 
-    def __init__(self, name: str) -> None:
-        super().__init__(f"unknown document: {name}")
-        self.name = name
+    def __init__(self, document_name: str) -> None:
+        super().__init__(f"document not found: {document_name}")
+        self.document_name = document_name
