@@ -5,7 +5,7 @@ No guardrails, no cache, no fallback model at this stage (matches the diagrams i
 
 Shell: **Git Bash**. Run every block in the **same window**, top to bottom. If you open a new window, re-run section 0.
 
-> Status: sections 1–6 and 9–10 only use the Azure CLI and work today. Sections 7–8 call `ingest.py`, `main.py` and `app.py`, which are **not written yet**.
+> Status: sections 1–6 and 9–10 only use the Azure CLI and work today. Sections 7–8 call `src/cli/ingest.py`, `src/main.py` and `app.py`, which are **not written yet**.
 
 ## What already exists (checked with the CLI)
 
@@ -109,16 +109,16 @@ MSYS_NO_PATHCONV=1 az role assignment create \
   --scope "$STORAGE_ID"
 ```
 
-## 3. Blob layout used by `ingest.py`
+## 3. Blob layout used by `src/cli/ingest.py`
 
 No containers to create — the two that exist are reused:
 
-| Zone | Container | Paths written by `ingest.py` |
+| Zone | Container | Paths written by `src/cli/ingest.py` |
 | --- | --- | --- |
 | raw | `raw-documents` | `hr-policies/<file>` and `other-data/<file>` |
 | processed | `cleaned-documents` | `<document>.json` (text + `policy_category`) |
 
-`ingest.py` uploads `data/` itself — do not upload manually. After an ingest run, check:
+`src/cli/ingest.py` uploads `data/` itself — do not upload manually. After an ingest run, check:
 
 ```bash
 az storage blob list \
@@ -321,18 +321,18 @@ az cognitiveservices account keys regenerate \
 
 Other notebooks or apps that use these keys will stop working until you update them.
 
-## 7. Ingest the corpus  *(needs `ingest.py`)*
+## 7. Ingest the corpus  *(needs `src/cli/ingest.py`)*
 
 ```bash
 # local data/ -> raw-documents -> cleaned-documents -> chunk (500/60) -> embed -> Qdrant
 # Builds BOTH collections (hr_policies + hr_policies_noisy_demo). Idempotent.
-python ingest.py
+python -m src.cli.ingest
 ```
 
 ```bash
-python ingest.py --force          # rebuild from scratch
-python ingest.py --hr-only        # clean collection only
-python ingest.py --noisy-only     # noisy/mixed collection only
+python -m src.cli.ingest --force          # rebuild from scratch
+python -m src.cli.ingest --hr-only        # clean collection only
+python -m src.cli.ingest --noisy-only     # noisy/mixed collection only
 ```
 
 ```bash
@@ -390,4 +390,4 @@ az cognitiveservices account deployment delete \
 | `DeploymentModelNotSupported` for the reranker | run the `list-models` command in section 4 and copy its version/SKU |
 | `401` from Azure OpenAI | key rotated — re-run the `keys list` line in section 5 |
 | Rerank call fails | check `AZURE_RERANK_ENDPOINT` is the deployment's **Target URI** and its state is `Succeeded` |
-| Qdrant collection missing | run `python ingest.py` |
+| Qdrant collection missing | run `python -m src.cli.ingest` |

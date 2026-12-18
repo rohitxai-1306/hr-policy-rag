@@ -15,12 +15,15 @@ Configuration (`.env` + `settings.yaml` + `config.py`) follows the **env-yaml-se
 ```
 src/
 ├── core/        config.py, settings.yaml            (env-yaml-settings-config skill)
+├── cli/         ingest.py (python -m src.cli.ingest)   -> references/pipeline.md
+├── main.py      app entry point
 ├── utils/       exceptions.py, logging.py            (app-logging-and-exceptions skill; errors and events: references/errors-and-events.md)
 ├── ingestion/
 │   ├── loader/      document_loader.py               -> references/loader.md
 │   ├── parser/      pdf_parser.py, docx_parser.py, pptx_parser.py, blob_parser.py
 │   │                                                 -> references/parser.md
 │   ├── processor.py                                  -> references/processor.md
+│   ├── pipeline.py                                   -> references/pipeline.md (runs all the steps)
 │   ├── chunking/    splitter.py                      -> references/chunking.md
 │   └── embedding/   embedding.py                     -> references/embedding.md
 └── service/
@@ -28,7 +31,7 @@ src/
         └── qdrant/  qdrant_service.py                -> references/vector-store.md
 ```
 
-Every folder has an empty `__init__.py`. Folders are singular nouns by role (`loader`, `parser`, `chunking`, `embedding`). The processor sits directly in `ingestion/`. The vector store service is **not** under `ingestion/`: ingestion only calls its `build_vector_store`; the query side calls `load_vector_store` and `get_retriever`. Name the folder after the store (`qdrant/`) and the file `<store>_service.py`.
+`src/cli/ingest.py` is the thin runnable entry point for `pipeline.py` (command-line code lives in a `cli/` folder, one file per command, never a `cli.py` file); `src/main.py` is the app's own entry point. Every folder has an empty `__init__.py`. Folders are singular nouns by role (`loader`, `parser`, `chunking`, `embedding`). The processor and the pipeline sit directly in `ingestion/`. The vector store service is **not** under `ingestion/`: ingestion only calls its `build_vector_store`; the query side calls `load_vector_store` and `get_retriever`. Name the folder after the store (`qdrant/`) and the file `<store>_service.py`.
 
 ## Data flow
 
@@ -39,14 +42,14 @@ Documents --split_into_chunks()--> chunks --build_vector_store() (embeds dense +
 query side: load_vector_store() --> get_retriever()
 ```
 
-Parsing happens once in the processor so rebuilding the vector store never re-parses files. Plain `.txt` can also be read directly by `load_documents_from_blob()`.
+`pipeline.run_ingestion()` runs all of this in order and skips collections that already have points unless `force` is set. Parsing happens once in the processor so rebuilding the vector store never re-parses files. Plain `.txt` can also be read directly by `load_documents_from_blob()`.
 
 ## Build order
 
 1. `utils/exceptions.py`, `utils/logging.py` (templates in the app-logging-and-exceptions skill; this pipeline's errors and events in `references/errors-and-events.md`).
 2. `core/config.py` + `settings.yaml` (other skill). Settings used here: storage connection/URL and the two container names, embedding endpoint/key/API version/deployment/dimensions, vector store URL/key/collection names, `CHUNK_SIZE`, `CHUNK_OVERLAP`, `TOP_K`.
-3. loader, parser, processor, chunking, embedding, vector store service, in that order, each from its reference file.
-4. `main.py` calls `check_settings()`, `configure_logging()`, `configure_telemetry(...)`.
+3. loader, parser, processor, chunking, embedding, vector store service, then `pipeline.py` and `cli/ingest.py` (`references/pipeline.md`), in that order, each from its reference file.
+4. The entry points (`src/cli/ingest.py`, and `src/main.py` for the app) call `check_settings()`, `configure_logging()`, `configure_telemetry(...)`. Settings are checked once there, never inside the pipeline.
 5. Dependencies in both `requirements.txt` and `pyproject.toml`: `python-dotenv pyyaml langchain langchain-core langchain-openai langchain-text-splitters langchain-qdrant qdrant-client fastembed azure-core azure-identity azure-storage-blob azure-monitor-opentelemetry pypdf python-docx python-pptx`. Replace the vendor ones if the stack differs.
 
 ## Coding pattern (applies to every module)
@@ -81,7 +84,7 @@ except SpecificError as error:          # the library's own error type when one 
 
 **Logging (see the app-logging-and-exceptions skill):** `info` with counts after success, `warning` for empty input, `error` right before each raise; every line has `extra={"event": ...}`; no document text, keys or connection strings; no `print()`.
 
-**Idempotent by design:** processor uploads with `overwrite=True`; vector points use stable ids (`uuid5` of source + text); the payload index call is repeatable. Running ingestion twice must not duplicate or fail.
+**Idempotent by design:** the pipeline skips a collection that already has points unless `force`; processor uploads with `overwrite=True`; vector points use stable ids (`uuid5` of source + text); the payload index call is repeatable. Running ingestion twice must not duplicate or fail.
 
 **Hybrid search by default:** dense (meaning) + sparse BM25 (keywords), written inline with explicit parameters in both build and load.
 
@@ -105,6 +108,7 @@ Keep file names, function names, error types, event names and the metadata contr
 - Processor and parser: a fake container class (`list_blobs(name_starts_with=None)`, `download_blob(name).readall()`, `upload_blob(name, data, overwrite=False)`), patch `get_container_client`, build a docx and a pptx in memory with python-docx / python-pptx, run `process_raw_to_json`, check output paths, keys and that a corrupt PDF raises `DocumentLoadError` and a `.zip` raises `InvalidInputError`.
 - Chunking: a long sample document; check chunk count, max length <= size, metadata copied, empty list returns `[]`, overlap >= size raises `ChunkingError`.
 - Embedding: build the model (no network), then fake `embed_documents` to test the empty, correct and wrong-dimension cases.
+- Pipeline: patch the collaborators (container, `collection_exists`, `build_vector_store`, loaders, processor) with fakes; check build, skip, `force` and the empty-documents error (details in `references/pipeline.md`).
 - Vector store: `QdrantClient(":memory:")` patched into `get_qdrant_client` to test `collection_exists`, the missing-collection error and `stable_chunk_id` repeatability. Building a real collection needs network and the sparse model download; say it was not run.
 - Report honestly what was and was not exercised against real services.
 

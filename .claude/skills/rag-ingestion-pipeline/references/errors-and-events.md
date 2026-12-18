@@ -13,6 +13,7 @@ Templates for `src/utils/exceptions.py` and `src/utils/logging.py`, the try / lo
 | invalid chunk settings, splitter failed | `ChunkingError` |
 | embedding model missing/failed, wrong vector size | `EmbeddingError` |
 | vector store missing, empty, build/search failed | `VectorStoreError` |
+| pipeline found nothing to index after parsing | `IndexingError` |
 
 Create only the ones the modules you build actually raise.
 
@@ -25,6 +26,7 @@ Create only the ones the modules you build actually raise.
 | processor | `document_processed`, `processing_finished` | | `processed_save_failed` |
 | chunking | `documents_chunked` | `chunking_skipped` | `chunk_settings_invalid`, `chunking_failed` |
 | embedding | `embeddings_model_ready`, `texts_embedded` | `embedding_skipped` | `embeddings_model_failed`, `embedding_failed`, `embedding_dimension_mismatch` |
+| pipeline | `corpus_uploaded`, `primary_ingested`, `extended_ingested`, `ingestion_finished` | `upload_skipped`, `ingestion_skipped` (info), `processing_needed` (info) | `local_file_read_failed`, `upload_failed`, `no_processed_documents` |
 | vector store | `vector_store_built`, `vector_store_loaded`, `retriever_created` | | `collection_check_failed`, `collection_missing`, `vector_store_load_failed`, `build_skipped`, `vector_store_build_failed` |
 
 Context fields used: `container`, `collection`, `blob_name`, `count`, `documents`, `chunks`, `chunk_size`, `chunk_overlap`, `texts`, `k`. Never `name` (clashes with the log record).
