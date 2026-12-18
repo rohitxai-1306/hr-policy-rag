@@ -35,3 +35,19 @@ class DocumentNotFoundError(AppError):
     def __init__(self, document_name: str) -> None:
         super().__init__(f"document not found: {document_name}")
         self.document_name = document_name
+
+
+class DocumentSaveError(AppError):
+    """A processed document could not be written to storage."""
+
+
+class ChunkingError(AppError):
+    """Documents could not be split into chunks."""
+
+
+class EmbeddingError(AppError):
+    """The embedding model could not be created or could not embed the text."""
+
+
+class VectorStoreError(AppError):
+    """The vector store (Qdrant) could not be reached, built or searched."""

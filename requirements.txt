@@ -8,3 +8,11 @@ qdrant-client
 azure-identity
 azure-storage-blob
 azure-monitor-opentelemetry
+pypdf
+python-docx
+python-pptx
+langchain-text-splitters
+langchain-qdrant
+fastembed
+langchain-core
+azure-core

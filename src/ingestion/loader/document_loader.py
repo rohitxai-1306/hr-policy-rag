@@ -35,7 +35,7 @@ def get_container_client(container_name: str) -> ContainerClient:
     return service.get_container_client(container_name)
 
 
-def _list_blobs(container: ContainerClient, container_name: str, prefix: str | None) -> list:
+def list_blobs(container: ContainerClient, container_name: str, prefix: str | None) -> list:
     """List blobs, turning a storage failure into a DocumentLoadError."""
     try:
         return list(container.list_blobs(name_starts_with=prefix))
@@ -44,7 +44,7 @@ def _list_blobs(container: ContainerClient, container_name: str, prefix: str | N
         raise DocumentLoadError(f"could not list blobs in container: {container_name}") from error
 
 
-def _download(container: ContainerClient, container_name: str, blob_name: str) -> bytes:
+def download_blob_bytes(container: ContainerClient, container_name: str, blob_name: str) -> bytes:
     """Download one blob, turning a storage failure into a DocumentLoadError."""
     try:
         return container.download_blob(blob_name).readall()
@@ -76,10 +76,10 @@ def load_documents_from_blob(
     container = get_container_client(container_name)
 
     documents = []
-    for blob in _list_blobs(container, container_name, prefix):
+    for blob in list_blobs(container, container_name, prefix):
         if not blob.name.endswith(".txt"):
             continue
-        text = _download(container, container_name, blob.name).decode("utf-8")
+        text = download_blob_bytes(container, container_name, blob.name).decode("utf-8")
         documents.append(Document(
             page_content=text,
             metadata={
@@ -106,11 +106,11 @@ def load_processed_documents_from_blob(
     container = get_container_client(container_name)
 
     documents = []
-    for blob in _list_blobs(container, container_name, prefix):
+    for blob in list_blobs(container, container_name, prefix):
         if not blob.name.endswith(".json"):
             continue
         try:
-            record = json.loads(_download(container, container_name, blob.name))
+            record = json.loads(download_blob_bytes(container, container_name, blob.name))
             document = Document(
                 page_content=record["text"],
                 metadata={
