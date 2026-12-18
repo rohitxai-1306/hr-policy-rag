@@ -1,0 +1,38 @@
+# Non-secret settings. Keys, API keys, endpoints and URLs stay in .env.
+
+# --- Azure OpenAI ---
+azure_openai:
+  api_version: "2024-10-21"
+  chat_deployment: gpt-5-mini
+  embedding_deployment: text-embedding-3-small
+  embedding_dimensions: 1536
+
+# --- Reranker ---
+rerank:
+  deployment: Cohere-rerank-v4.0-fast
+
+# --- Azure Blob Storage ---
+storage:
+  raw_container: raw-documents
+  cleaned_container: cleaned-documents
+
+# --- Qdrant ---
+qdrant:
+  collection_name: hr_policies
+  noisy_collection_name: hr_policies_noisy_demo
+
+# --- Chunking (ingestion stage) ---
+chunking:
+  chunk_size: 500
+  chunk_overlap: 60
+
+# --- Retrieval (query stage) ---
+retrieval:
+  top_k: 5
+  rerank_candidate_k: 12
+
+# --- LangSmith ---
+langsmith:
+  tracing: true
+  agent_id: hr-policy-agent
+  agent_environment: local

@@ -4,4 +4,15 @@ version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "python-dotenv",
+    "pyyaml",
+    "openai",
+    "langchain",
+    "langchain-openai",
+    "langsmith",
+    "qdrant-client",
+    "azure-identity",
+    "azure-storage-blob",
+    "azure-monitor-opentelemetry",
+]

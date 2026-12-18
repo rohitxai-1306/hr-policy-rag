@@ -1,0 +1,10 @@
+python-dotenv
+pyyaml
+openai
+langchain
+langchain-openai
+langsmith
+qdrant-client
+azure-identity
+azure-storage-blob
+azure-monitor-opentelemetry
