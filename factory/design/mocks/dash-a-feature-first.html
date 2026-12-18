@@ -1,0 +1,38 @@
+<!doctype html><meta charset="utf-8"><title>A · Feature-first</title>
+<style>
+body{margin:0;font:14px/1.4 sans-serif;color:#222;background:#eee}
+.box{background:#fff;border:1px solid #999;border-radius:6px;padding:10px}
+.hdr{display:flex;justify-content:space-between;padding:10px 16px;background:#ddd;border-bottom:1px solid #999}
+.wrap{padding:16px;display:flex;flex-direction:column;gap:14px}
+.label{font-size:11px;text-transform:uppercase;color:#666;letter-spacing:.04em}
+.bar{height:10px;background:#ccc;border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;width:86%;background:#555}
+.row{display:grid;grid-template-columns:170px repeat(6,1fr) 110px;gap:4px;align-items:center;padding:6px 0;border-top:1px dashed #bbb}
+.step{height:18px;border:1px solid #888;border-radius:9px;font-size:10px;text-align:center}
+.step.done{background:#555;color:#fff}.step.now{background:#999;color:#fff}
+.tabs{display:flex;gap:6px}.tabs span{padding:3px 10px;border:1px solid #888;border-radius:12px;font-size:12px}
+.tabs span.on{background:#333;color:#fff}
+.stats{display:flex;gap:18px;font-size:12px;color:#555}
+</style>
+<div class="hdr"><b>Software Factory</b><span>1 feature · 7 jobs · 1 running · $16.97 · theme</span></div>
+<div class="wrap">
+  <div class="label">Needs you (0) — strip shows only when something waits on a human</div>
+
+  <section class="box">
+    <div style="display:flex;justify-content:space-between"><div><div class="label">Feature f001 · building · high risk</div>
+      <h2 style="margin:4px 0">Azure document ingestion pipeline</h2></div>
+      <div class="tabs"><span class="on">Tickets</span><span>Request</span><span>Grill notes</span><span>Analysis</span><span>Brief</span><span>Feature spec</span></div></div>
+    <div class="stats"><span>6 of 7 tickets merged</span><span>$16.97</span><span>started 15 Dec 04:26</span><span>base master</span></div>
+    <div class="bar" style="margin:8px 0"><i></i></div>
+    <div class="row label"><span>Ticket / job</span><span>Spec</span><span>Build</span><span>Review</span><span>Approve</span><span>Merged</span><span>Rounds</span><span>Cost · time</span></div>
+    <div class="row"><span>01 setup-search</span><i class="step done">✓</i><i class="step done">✓</i><i class="step done">R2</i><i class="step done">✓</i><i class="step done">✓</i><span>R1 ✗ · R2 ✓</span><span>$7.49 · 9h</span></div>
+    <div class="row"><span>02 ingest-text-file</span><i class="step done">✓</i><i class="step done">✓</i><i class="step done">R1</i><i class="step done">✓</i><i class="step done">✓</i><span>R1 ✓</span><span>$3.47</span></div>
+    <div class="row"><span>03 pdf-web-folder</span><i class="step done">✓</i><i class="step done">✓</i><i class="step done">R2</i><i class="step done">✓</i><i class="step done">✓</i><span>R1 ✗ · R2 ✓</span><span>$6.01 · 7h</span></div>
+    <div class="row"><span>04 content-understanding</span><i class="step done">✓</i><i class="step done">✓</i><i class="step done">R1</i><i class="step done">✓</i><i class="step done">✓</i><span>R1 ✓</span><span>—</span></div>
+    <div class="row"><span>05 cleaning</span><i class="step done">✓</i><i class="step done">✓</i><i class="step done">R1</i><i class="step done">✓</i><i class="step done">✓</i><span>R1 ✓</span><span>—</span></div>
+    <div class="row"><span>06 versions-deletes</span><i class="step done">✓</i><i class="step done">✓</i><i class="step done">R1</i><i class="step done">✓</i><i class="step done">✓</i><span>R1 ✓</span><span>—</span></div>
+    <div class="row"><span>07 enrichment-setup-guide<br><small>blocked by 03–06</small></span><i class="step done">✓</i><i class="step now">building…</i><i class="step"></i><i class="step"></i><i class="step"></i><span>—</span><span>$0 · 2h</span></div>
+  </section>
+
+  <section class="box"><div class="label">Click a ticket row → full-page job view (same as B's right pane)</div>
+    <p>Job 003 · header: stage, branch → base @ commit, risk, cost, time · Timeline: spec → build → R1 (4 chips) → rework → R2 (4 chips) → decision → merged · Tabs: Overview · Documents · Reviews · Skills · Human feedback</p></section>
+</div>

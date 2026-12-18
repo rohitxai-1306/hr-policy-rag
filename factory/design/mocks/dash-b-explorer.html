@@ -1,0 +1,40 @@
+<!doctype html><meta charset="utf-8"><title>B · Two-pane explorer</title>
+<style>
+body{margin:0;font:14px/1.4 sans-serif;color:#222;background:#eee;height:100vh;display:flex;flex-direction:column}
+.hdr{display:flex;justify-content:space-between;padding:10px 16px;background:#ddd;border-bottom:1px solid #999}
+.main{flex:1;display:grid;grid-template-columns:260px 1fr;min-height:0}
+nav{border-right:1px solid #999;background:#f6f6f6;padding:10px;overflow:auto}
+nav div{padding:4px 8px;border-radius:4px;font-size:13px}
+nav .f{font-weight:bold;margin-top:6px}nav .j{padding-left:18px}nav .on{background:#333;color:#fff}
+.label{font-size:11px;text-transform:uppercase;color:#666;letter-spacing:.04em}
+.pane{padding:16px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.box{background:#fff;border:1px solid #999;border-radius:6px;padding:10px}
+.tabs{display:flex;gap:6px}.tabs span{padding:3px 10px;border:1px solid #888;border-radius:12px;font-size:12px}.tabs span.on{background:#333;color:#fff}
+.tl{display:flex;gap:4px;align-items:center;flex-wrap:wrap}.tl i{padding:3px 8px;border:1px solid #888;border-radius:10px;font-size:11px;font-style:normal}.tl i.d{background:#555;color:#fff}
+table{border-collapse:collapse;font-size:12px}td,th{border:1px solid #aaa;padding:4px 10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+</style>
+<div class="hdr"><b>Software Factory</b><span>search jobs… · 7 jobs · 1 running · $16.97 · theme</span></div>
+<div class="main">
+<nav>
+  <div class="label">Needs you</div><div style="color:#888">nothing waiting</div>
+  <div class="label" style="margin-top:10px">Features</div>
+  <div class="f">▾ f001 Azure ingestion · 6/7</div>
+  <div class="j">Overview &amp; documents</div>
+  <div class="j">✓ 001 setup-search</div><div class="j">✓ 002 ingest-text-file</div>
+  <div class="j on">✓ 003 pdf-web-folder</div><div class="j">✓ 004 content-understanding</div>
+  <div class="j">✓ 005 cleaning</div><div class="j">✓ 006 versions-deletes</div>
+  <div class="j">● 007 enrichment-setup-guide</div>
+  <div class="label" style="margin-top:10px">Views</div><div>Board (all jobs by stage)</div>
+</nav>
+<div class="pane">
+  <div><div class="label">f001 › ticket 03 › job 003 · merged · high risk</div><h2 style="margin:4px 0">PDF, web pages and folders</h2>
+  <div style="font-size:12px;color:#555">factory/003-pdf-web-folder → master @ 4dc6d38 · $6.01 · 7h08m · 2 rounds</div></div>
+  <div class="tabs"><span class="on">Overview</span><span>Ticket</span><span>Spec</span><span>Build</span><span>Reviews</span><span>Decision</span><span>Human feedback</span></div>
+  <div class="box"><div class="label">Timeline</div><div class="tl"><i class="d">spec</i>→<i class="d">build</i>→<i class="d">R1: 2 changes</i>→<i class="d">rebuild</i>→<i class="d">R2: 4 pass</i>→<i class="d">approve</i>→<i class="d">merged 15 Dec 14:05</i></div></div>
+  <div class="grid">
+    <div class="box"><div class="label">Reviews per round</div><table><tr><th></th><th>gate</th><th>security</th><th>ux</th><th>ui</th><th>code</th></tr><tr><td>R1</td><td>pass</td><td>changes</td><td>pass</td><td>pass</td><td>changes</td></tr><tr><td>R2</td><td>pass</td><td>pass</td><td>pass</td><td>pass</td><td>pass</td></tr></table></div>
+    <div class="box"><div class="label">Skills per agent</div><div style="font-size:12px">build: tdd, codebase-design, …<br>security: stride…, secrets…<br>code: code-review-excellence, …</div></div>
+  </div>
+  <div class="box"><div class="label">Summary of the decision (first box of decision.md)</div><p>APPROVE · bullets…</p></div>
+</div></div>
