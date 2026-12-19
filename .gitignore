@@ -24,3 +24,6 @@ wheels/
 
 # Log files
 logs/
+
+# LangGraph dev server state
+.langgraph_api/

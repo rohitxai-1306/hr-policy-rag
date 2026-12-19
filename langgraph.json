@@ -1,0 +1,7 @@
+{
+  "dependencies": ["."],
+  "graphs": {
+    "hr_assistant": "./src/studio.py:agent"
+  },
+  "env": ".env"
+}

@@ -18,4 +18,5 @@ fastembed
 langchain-core
 langgraph
 streamlit
+langgraph-cli[inmem]
 azure-core
