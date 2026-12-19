@@ -105,8 +105,12 @@ def configure_logging(
     log_file_path: str | None = None,
     log_file_max_bytes: int = 5 * 1024 * 1024,
     log_file_backups: int = 3,
+    log_to_terminal: bool = True,
 ) -> None:
     """Send logs to standard error as JSON lines, and to a log file when a path is given.
+
+    Pass log_to_terminal=False for a program that talks to the user (a chat), so the JSON
+    lines do not mix into the conversation. They still go to the log file.
 
     Safe to call twice. `level` is a level or its name, such as "DEBUG". The log file
     (and its folder) is created if missing and rolls over at `log_file_max_bytes`,
@@ -118,9 +122,10 @@ def configure_logging(
     for old_handler in [h for h in root_logger.handlers if isinstance(h, (JsonHandler, JsonFileHandler))]:
         root_logger.removeHandler(old_handler)
 
-    json_handler = JsonHandler(sys.stderr)
-    json_handler.setFormatter(JsonFormatter())
-    root_logger.addHandler(json_handler)
+    if log_to_terminal:
+        json_handler = JsonHandler(sys.stderr)
+        json_handler.setFormatter(JsonFormatter())
+        root_logger.addHandler(json_handler)
 
     if log_file_path:
         Path(log_file_path).parent.mkdir(parents=True, exist_ok=True)
