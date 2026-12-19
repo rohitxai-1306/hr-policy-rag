@@ -1,6 +1,6 @@
-# Vector store service (src/service/retrieval/<store>/<store>_service.py)
+# Vector store service (src/service/retrieval/vector_store/<store>_service.py)
 
-Lives under `src/service/retrieval/<store>/`, not in ingestion: ingestion calls `build_vector_store`, the query pipeline calls `load_vector_store` and `get_retriever`. Canonical code (Qdrant, hybrid search):
+Lives under `src/service/retrieval/vector_store/`, not in ingestion: ingestion calls `build_vector_store`, the query pipeline calls `load_vector_store` and `get_retriever`. Canonical code (Qdrant, hybrid search):
 
 ## qdrant_service.py
 

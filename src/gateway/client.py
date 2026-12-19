@@ -10,6 +10,7 @@ rejects any other. Fallback to a second provider can be added in this module lat
 
 import logging
 
+from langchain_core.caches import InMemoryCache
 from langchain_openai import AzureChatOpenAI
 
 from src.core.config import settings
@@ -21,6 +22,10 @@ logger = logging.getLogger(__name__)
 # (network errors, rate limits and server errors; wrong keys are not retried).
 LLM_TIMEOUT_SECONDS = 60
 LLM_MAX_RETRIES = 2
+
+# Replies are remembered in memory: the exact same conversation sent again is answered without
+# calling Azure. The cache is shared by every model made here and is empty after a restart.
+LLM_CACHE = InMemoryCache()
 
 
 def get_llm() -> AzureChatOpenAI:
@@ -36,6 +41,7 @@ def get_llm() -> AzureChatOpenAI:
             azure_deployment=settings.AZURE_OPENAI_CHAT_DEPLOYMENT,
             timeout=LLM_TIMEOUT_SECONDS,
             max_retries=LLM_MAX_RETRIES,
+            cache=LLM_CACHE,
         )
     except Exception as error:  # a missing or invalid setting makes the library raise
         logger.error(

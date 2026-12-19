@@ -25,7 +25,7 @@ from src.ingestion.loader.document_loader import (
     load_processed_documents_from_blob,
 )
 from src.ingestion.processor import process_raw_to_json
-from src.service.retrieval.qdrant.qdrant_service import build_vector_store, collection_exists
+from src.service.retrieval.vector_store.qdrant_service import build_vector_store, collection_exists
 from src.utils.exceptions import DocumentLoadError, DocumentSaveError, IndexingError
 
 logger = logging.getLogger(__name__)

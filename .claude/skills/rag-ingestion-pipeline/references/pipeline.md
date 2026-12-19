@@ -1,8 +1,8 @@
-# Pipeline and entry point (src/ingestion/pipeline.py and src/cli/ingest.py)
+# Pipeline and entry point (src/ingestion/ingestion_pipeline.py and src/cli/ingest.py)
 
-The pipeline does no work itself. It calls the loader, processor, chunking and vector store in order, decides what to skip, and logs the run. It sits directly in `src/ingestion/` next to `processor.py` (not in a subfolder, and not named `ingestion.py`). The runnable entry point is a thin `ingest.py` inside `src/cli/` (a `cli/` folder, not a `cli.py` file), run with `python -m src.cli.ingest`. The app's own entry point is `src/main.py`.
+The pipeline does no work itself. It calls the loader, processor, chunking and vector store in order, decides what to skip, and logs the run. It sits directly in `src/ingestion/` next to `processor.py` (not in a subfolder, and named `ingestion_pipeline.py`, not `pipeline.py` or `ingestion.py`). The runnable entry point is a thin `ingest.py` inside `src/cli/` (a `cli/` folder, not a `cli.py` file), run with `python -m src.cli.ingest`. The app's own entry point is `src/main.py`.
 
-## pipeline.py
+## ingestion_pipeline.py
 
 ```python
 """Ingestion pipeline: the one place documents get loaded into the vector store. It runs the
@@ -32,7 +32,7 @@ from src.ingestion.loader.document_loader import (
     load_processed_documents_from_blob,
 )
 from src.ingestion.processor import process_raw_to_json
-from src.service.retrieval.qdrant.qdrant_service import build_vector_store, collection_exists
+from src.service.retrieval.vector_store.qdrant_service import build_vector_store, collection_exists
 from src.utils.exceptions import DocumentLoadError, DocumentSaveError, IndexingError
 
 logger = logging.getLogger(__name__)
@@ -163,7 +163,7 @@ import argparse
 import sys
 
 from src.core.config import check_settings, settings
-from src.ingestion.pipeline import run_ingestion
+from src.ingestion.ingestion_pipeline import run_ingestion
 from src.utils.exceptions import AppError
 from src.utils.logging import configure_logging, configure_telemetry
 

@@ -59,3 +59,7 @@ class LLMError(AppError):
 
 class RerankError(AppError):
     """The rerank service could not be reached or answered in an unexpected shape."""
+
+
+class AgentError(AppError):
+    """The agent could not be built or could not finish a question."""

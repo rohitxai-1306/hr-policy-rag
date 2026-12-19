@@ -11,7 +11,7 @@ import argparse
 import sys
 
 from src.core.config import check_settings, settings
-from src.ingestion.pipeline import run_ingestion
+from src.ingestion.ingestion_pipeline import run_ingestion
 from src.utils.exceptions import AppError
 from src.utils.logging import configure_logging, configure_telemetry
 

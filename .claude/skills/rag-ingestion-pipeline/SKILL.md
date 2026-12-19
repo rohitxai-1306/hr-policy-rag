@@ -23,15 +23,15 @@ src/
 │   ├── parser/      pdf_parser.py, docx_parser.py, pptx_parser.py, blob_parser.py
 │   │                                                 -> references/parser.md
 │   ├── processor.py                                  -> references/processor.md
-│   ├── pipeline.py                                   -> references/pipeline.md (runs all the steps)
+│   ├── ingestion_pipeline.py                         -> references/pipeline.md (runs all the steps)
 │   ├── chunking/    splitter.py                      -> references/chunking.md
 │   └── embedding/   embedding.py                     -> references/embedding.md
 └── service/
     └── retrieval/
-        └── qdrant/  qdrant_service.py                -> references/vector-store.md
+        └── vector_store/  qdrant_service.py          -> references/vector-store.md
 ```
 
-`src/cli/ingest.py` is the thin runnable entry point for `pipeline.py` (command-line code lives in a `cli/` folder, one file per command, never a `cli.py` file); `src/main.py` is the app's own entry point. Every folder has an empty `__init__.py`. Folders are singular nouns by role (`loader`, `parser`, `chunking`, `embedding`). The processor and the pipeline sit directly in `ingestion/`. The vector store service is **not** under `ingestion/`: ingestion only calls its `build_vector_store`; the query side calls `load_vector_store` and `get_retriever`. Name the folder after the store (`qdrant/`) and the file `<store>_service.py`.
+`src/cli/ingest.py` is the thin runnable entry point for `ingestion_pipeline.py` (command-line code lives in a `cli/` folder, one file per command, never a `cli.py` file); `src/main.py` is the app's own entry point. Every folder has an empty `__init__.py`. Folders are singular nouns by role (`loader`, `parser`, `chunking`, `embedding`). The processor and the pipeline (`ingestion_pipeline.py`, named after its job so it is not confused with the retrieval pipeline) sit directly in `ingestion/`. The vector store service is **not** under `ingestion/`: ingestion only calls its `build_vector_store`; the query side calls `load_vector_store` and `get_retriever`. The folder is always `vector_store/` and the file is named after the store: `<store>_service.py`.
 
 ## Data flow
 
@@ -42,13 +42,13 @@ Documents --split_into_chunks()--> chunks --build_vector_store() (embeds dense +
 query side: load_vector_store() --> get_retriever()
 ```
 
-`pipeline.run_ingestion()` runs all of this in order and skips collections that already have points unless `force` is set. Parsing happens once in the processor so rebuilding the vector store never re-parses files. Plain `.txt` can also be read directly by `load_documents_from_blob()`.
+`ingestion_pipeline.run_ingestion()` runs all of this in order and skips collections that already have points unless `force` is set. Parsing happens once in the processor so rebuilding the vector store never re-parses files. Plain `.txt` can also be read directly by `load_documents_from_blob()`.
 
 ## Build order
 
 1. `utils/exceptions.py`, `utils/logging.py` (templates in the app-logging-and-exceptions skill; this pipeline's errors and events in `references/errors-and-events.md`).
 2. `core/config.py` + `settings.yaml` (other skill). Settings used here: storage connection/URL and the two container names, embedding endpoint/key/API version/deployment/dimensions, vector store URL/key/collection names, `CHUNK_SIZE`, `CHUNK_OVERLAP`, `TOP_K`.
-3. loader, parser, processor, chunking, embedding, vector store service, then `pipeline.py` and `cli/ingest.py` (`references/pipeline.md`), in that order, each from its reference file.
+3. loader, parser, processor, chunking, embedding, vector store service, then `ingestion_pipeline.py` and `cli/ingest.py` (`references/pipeline.md`), in that order, each from its reference file.
 4. The entry points (`src/cli/ingest.py`, and `src/main.py` for the app) call `check_settings()`, `configure_logging(...)` (with the log-file settings), `configure_telemetry(...)`. Settings are checked once there, never inside the pipeline.
 5. Dependencies in both `requirements.txt` and `pyproject.toml`: `python-dotenv pyyaml langchain langchain-core langchain-openai langchain-text-splitters langchain-qdrant qdrant-client fastembed azure-core azure-identity azure-storage-blob azure-monitor-opentelemetry pypdf python-docx python-pptx`. Replace the vendor ones if the stack differs.
 
