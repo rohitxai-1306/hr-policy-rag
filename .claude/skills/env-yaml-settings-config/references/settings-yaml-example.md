@@ -35,6 +35,12 @@ retrieval:
   top_k: 5
   rerank_candidate_k: 12
 
+# --- Logging ---
+logging:
+  file_path: logs/app.log
+  file_max_megabytes: 5
+  file_backup_count: 3
+
 # --- Tracing (optional) ---
 tracing:
   enabled: true
@@ -51,6 +57,11 @@ Matching `config.py` lines:
     # --- settings.yaml: retrieval ---
     TOP_K = yaml_config["retrieval"]["top_k"]
     RERANK_CANDIDATE_K = yaml_config["retrieval"]["rerank_candidate_k"]
+
+    # --- settings.yaml: logging ---
+    LOG_FILE_PATH = yaml_config["logging"]["file_path"]
+    LOG_FILE_MAX_BYTES = yaml_config["logging"]["file_max_megabytes"] * 1024 * 1024
+    LOG_FILE_BACKUP_COUNT = yaml_config["logging"]["file_backup_count"]
 ```
 
 Typical `.env` counterpart (names only, one endpoint and one key per service):

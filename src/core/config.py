@@ -45,6 +45,11 @@ class Settings:
     QDRANT_COLLECTION_NAME = yaml_config["qdrant"]["collection_name"]
     QDRANT_NOISY_COLLECTION_NAME = yaml_config["qdrant"]["noisy_collection_name"]
 
+    # --- settings.yaml: logging ---
+    LOG_FILE_PATH = yaml_config["logging"]["file_path"]
+    LOG_FILE_MAX_BYTES = yaml_config["logging"]["file_max_megabytes"] * 1024 * 1024
+    LOG_FILE_BACKUP_COUNT = yaml_config["logging"]["file_backup_count"]
+
     # --- Application Insights (optional: logs go there only when this is set) ---
     APPLICATION_INSIGHTS_CONNECTION_STRING = os.getenv("APPLICATION_INSIGHTS_CONNECTION_STRING")
 

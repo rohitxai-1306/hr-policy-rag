@@ -21,3 +21,6 @@ wheels/
 # Software factory run state
 /factory/jobs/
 /factory/features/
+
+# Log files
+logs/

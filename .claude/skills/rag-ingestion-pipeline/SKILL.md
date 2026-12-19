@@ -49,7 +49,7 @@ query side: load_vector_store() --> get_retriever()
 1. `utils/exceptions.py`, `utils/logging.py` (templates in the app-logging-and-exceptions skill; this pipeline's errors and events in `references/errors-and-events.md`).
 2. `core/config.py` + `settings.yaml` (other skill). Settings used here: storage connection/URL and the two container names, embedding endpoint/key/API version/deployment/dimensions, vector store URL/key/collection names, `CHUNK_SIZE`, `CHUNK_OVERLAP`, `TOP_K`.
 3. loader, parser, processor, chunking, embedding, vector store service, then `pipeline.py` and `cli/ingest.py` (`references/pipeline.md`), in that order, each from its reference file.
-4. The entry points (`src/cli/ingest.py`, and `src/main.py` for the app) call `check_settings()`, `configure_logging()`, `configure_telemetry(...)`. Settings are checked once there, never inside the pipeline.
+4. The entry points (`src/cli/ingest.py`, and `src/main.py` for the app) call `check_settings()`, `configure_logging(...)` (with the log-file settings), `configure_telemetry(...)`. Settings are checked once there, never inside the pipeline.
 5. Dependencies in both `requirements.txt` and `pyproject.toml`: `python-dotenv pyyaml langchain langchain-core langchain-openai langchain-text-splitters langchain-qdrant qdrant-client fastembed azure-core azure-identity azure-storage-blob azure-monitor-opentelemetry pypdf python-docx python-pptx`. Replace the vendor ones if the stack differs.
 
 ## Coding pattern (applies to every module)

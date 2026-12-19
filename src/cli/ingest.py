@@ -30,7 +30,11 @@ def main() -> int:
     """Check settings, set up logging, run ingestion. Returns the exit code."""
     arguments = parse_arguments()
     check_settings()
-    configure_logging()
+    configure_logging(
+        log_file_path=settings.LOG_FILE_PATH,
+        log_file_max_bytes=settings.LOG_FILE_MAX_BYTES,
+        log_file_backups=settings.LOG_FILE_BACKUP_COUNT,
+    )
     configure_telemetry(settings.APPLICATION_INSIGHTS_CONNECTION_STRING)
 
     try:

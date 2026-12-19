@@ -101,7 +101,7 @@ Rules, and why:
 
 ## settings.yaml pattern
 
-Top comment says secrets stay in `.env`. One top-level section per concern, each with a `# --- Name ---` comment, snake_case keys, a sensible order follows the data: model service, storage, database or vector store, chunking, retrieval, tracing. Quote values YAML would misread (`api_version: "2024-01-01"`). Full example: [references/settings-yaml-example.md](references/settings-yaml-example.md).
+Top comment says secrets stay in `.env`. One top-level section per concern, each with a `# --- Name ---` comment, snake_case keys, a sensible order follows the data: model service, storage, database or vector store, chunking, retrieval, logging, tracing. Quote values YAML would misread (`api_version: "2024-01-01"`). Full example: [references/settings-yaml-example.md](references/settings-yaml-example.md).
 
 **Chunking is an ingestion setting, not retrieval.** `chunk_size` / `chunk_overlap` go under `chunking:`; `top_k` and similar query-time values go under `retrieval:`.
 

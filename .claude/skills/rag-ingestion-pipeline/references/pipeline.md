@@ -182,7 +182,11 @@ def main() -> int:
     """Check settings, set up logging, run ingestion. Returns the exit code."""
     arguments = parse_arguments()
     check_settings()
-    configure_logging()
+    configure_logging(
+        log_file_path=settings.LOG_FILE_PATH,
+        log_file_max_bytes=settings.LOG_FILE_MAX_BYTES,
+        log_file_backups=settings.LOG_FILE_BACKUP_COUNT,
+    )
     configure_telemetry(settings.APPLICATION_INSIGHTS_CONNECTION_STRING)
 
     try:
@@ -211,5 +215,5 @@ if __name__ == "__main__":
 - **Order:** upload, then collections. Each step is independent through a flag so a partial rerun is cheap.
 - **Errors:** upload read failure `DocumentLoadError`, upload write failure `DocumentSaveError`, nothing to index `IndexingError`. Errors from the called modules propagate unchanged; the pipeline does not re-wrap them.
 - **No settings check inside the pipeline.** `check_settings()` runs once in the entry point.
-- **Entry point rules:** parse flags, `check_settings()`, `configure_logging()`, `configure_telemetry(...)`, call `run_ingestion`, catch `AppError` only, print one line to standard error and return exit code 1. Print is allowed here because this is the program's own output.
+- **Entry point rules:** parse flags, `check_settings()`, `configure_logging(...)` with the log-file settings, `configure_telemetry(...)`, call `run_ingestion`, catch `AppError` only, print one line to standard error and return exit code 1. Print is allowed here because this is the program's own output.
 - **Test with fakes:** patch `get_container_client` with a fake container that has `upload_blob`, patch `collection_exists`, `build_vector_store`, the two loaders and `process_raw_to_json`, then check: first run builds both collections, a filled collection is skipped, `force` rebuilds, empty processed documents raise `IndexingError`.

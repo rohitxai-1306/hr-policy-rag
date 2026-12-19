@@ -102,14 +102,21 @@ def ingest_noisy_corpus(force: bool = False) -> None:
         )
         return
 
-    if force:
-        process_raw_to_json()
+    # Only these two folders belong to the corpus; stray blobs elsewhere are ignored.
+    corpus_prefixes = (HR_PREFIX, NOISE_PREFIX)
 
-    documents = load_processed_documents_from_blob()
+    if force:
+        for prefix in corpus_prefixes:
+            process_raw_to_json(prefix=prefix)
+
+    documents = []
+    for prefix in corpus_prefixes:
+        documents += load_processed_documents_from_blob(prefix=prefix)
     if not documents:
         logger.info("Cleaned container is empty, parsing raw files", extra={"event": "processing_needed"})
-        process_raw_to_json()
-        documents = load_processed_documents_from_blob()
+        for prefix in corpus_prefixes:
+            process_raw_to_json(prefix=prefix)
+            documents += load_processed_documents_from_blob(prefix=prefix)
 
     if not documents:
         logger.error(

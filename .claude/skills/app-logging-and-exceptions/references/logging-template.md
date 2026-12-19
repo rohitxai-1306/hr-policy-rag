@@ -1,9 +1,9 @@
 # logging.py template
 
-One JSON object per line on standard error. Every line carries `run_id`. Optional Application Insights export of the app's own log lines only.
+One JSON object per line on standard error, and optionally the same lines in a size-rotating log file. Every line carries `run_id`. Optional Application Insights export of the app's own log lines only.
 
 ```python
-"""Logging setup: one JSON object per line on standard error.
+"""Logging setup: one JSON object per line on standard error, and optionally in a log file.
 
 Callers log a plain sentence as the message and pass searchable fields with
 `extra={...}`, including `event` (a short machine name). Never put document
@@ -18,6 +18,8 @@ import logging
 import sys
 import uuid
 from datetime import datetime, timezone
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
 
 # Time zone of the "time" field. UTC by default. For local time use, for example:
 # timezone(timedelta(hours=5, minutes=30), "IST")
@@ -79,6 +81,10 @@ class JsonHandler(logging.StreamHandler):
     """Our own handler type, so configure_logging can find and replace it on a second call."""
 
 
+class JsonFileHandler(RotatingFileHandler):
+    """Same idea for the log file: a file that rolls over to .1, .2 ... when it gets too big."""
+
+
 def configure_telemetry(connection_string: str | None) -> bool:
     """Also send this app's own logs to Application Insights.
 
@@ -103,20 +109,36 @@ def configure_telemetry(connection_string: str | None) -> bool:
     return True
 
 
-def configure_logging(level: int | str = logging.INFO) -> None:
-    """Send logs to standard error as JSON lines. Safe to call twice.
+def configure_logging(
+    level: int | str = logging.INFO,
+    log_file_path: str | None = None,
+    log_file_max_bytes: int = 5 * 1024 * 1024,
+    log_file_backups: int = 3,
+) -> None:
+    """Send logs to standard error as JSON lines, and to a log file when a path is given.
 
-    `level` is a level or its name, such as "DEBUG".
+    Safe to call twice. `level` is a level or its name, such as "DEBUG". The log file
+    (and its folder) is created if missing and rolls over at `log_file_max_bytes`,
+    keeping `log_file_backups` old files.
     """
     add_run_id_to_records()
 
     root_logger = logging.getLogger()
-    for old_handler in [h for h in root_logger.handlers if isinstance(h, JsonHandler)]:
+    for old_handler in [h for h in root_logger.handlers if isinstance(h, (JsonHandler, JsonFileHandler))]:
         root_logger.removeHandler(old_handler)
 
     json_handler = JsonHandler(sys.stderr)
     json_handler.setFormatter(JsonFormatter())
     root_logger.addHandler(json_handler)
+
+    if log_file_path:
+        Path(log_file_path).parent.mkdir(parents=True, exist_ok=True)
+        file_handler = JsonFileHandler(
+            log_file_path, maxBytes=log_file_max_bytes, backupCount=log_file_backups, encoding="utf-8"
+        )
+        file_handler.setFormatter(JsonFormatter())
+        root_logger.addHandler(file_handler)
+
     root_logger.setLevel(level)
 
     for library_name in NOISY_LIBRARIES:

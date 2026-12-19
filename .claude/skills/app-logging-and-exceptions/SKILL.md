@@ -63,13 +63,17 @@ Rules, and why:
 - Other fields are short context: ids, counts, container or collection names, sizes, durations. Do **not** reuse log-record attribute names as keys (`name`, `message`, `args`, `module`, `msg`): the logging module raises on them. Use `item_name`, `blob_name`.
 - Levels: `info` after a successful step with counts; `warning` when input was empty or something was skipped but the run continues; `error` right before a raise; `debug` for detail you only want when investigating; `exception()` only when you want the traceback in the log line and are not re-raising with `from error`.
 - Never log secrets (keys, tokens, passwords, connection strings), personal data, or full document, prompt or chunk text. Log sizes and ids instead.
-- Entry point calls `configure_logging()` once (it is safe to call twice). Telemetry export is optional and does nothing when no connection string is set.
+- Entry point calls `configure_logging(...)` once (it is safe to call twice), passing the log-file path, size limit and backup count from settings. The file gets the same JSON lines as the terminal, rolls over at the size limit, and its folder (`logs/`) is git-ignored. `logging.py` never imports settings; the caller passes the values in. Telemetry export is optional and does nothing when no connection string is set.
 
 ## Entry point order
 
 ```python
 check_settings()                 # stop early when config is missing
-configure_logging()              # JSON lines on standard error
+configure_logging(               # JSON lines on standard error and in the rotating log file
+    log_file_path=settings.LOG_FILE_PATH,
+    log_file_max_bytes=settings.LOG_FILE_MAX_BYTES,
+    log_file_backups=settings.LOG_FILE_BACKUP_COUNT,
+)
 configure_telemetry(settings.APPLICATION_INSIGHTS_CONNECTION_STRING)   # optional
 ```
 
@@ -77,7 +81,7 @@ configure_telemetry(settings.APPLICATION_INSIGHTS_CONNECTION_STRING)   # optiona
 
 - Exceptions: raise through the real function with a fake collaborator that throws the library error, then `pytest.raises(ItemFetchError)` and assert `error.__cause__` is the original.
 - Logs: use `caplog`; assert the `event` through `record.event` and that no secret value appears in `record.getMessage()` or `vars(record)`.
-- `configure_logging()` twice must leave exactly one handler of our type on the root logger.
+- `configure_logging()` twice must leave exactly one `JsonHandler` and one `JsonFileHandler` on the root logger, and with a `log_file_path` the log file must contain the JSON line.
 
 ## Working rules
 

@@ -27,9 +27,10 @@ logger = logging.getLogger(__name__)
 def process_raw_to_json(
     raw_container_name: str = settings.AZURE_STORAGE_RAW_CONTAINER,
     cleaned_container_name: str = settings.AZURE_STORAGE_CLEANED_CONTAINER,
+    prefix: str | None = None,
 ) -> int:
-    """Parse every raw file (any supported format) and write it as a JSON record
-    in the cleaned container. Returns how many records were written.
+    """Parse every raw file under the prefix (any supported format) and write it as a
+    JSON record in the cleaned container. Returns how many records were written.
 
     The record holds exactly what load_processed_documents_from_blob() reads
     back: source, policy_category, text, raw_blob_path.
@@ -38,7 +39,7 @@ def process_raw_to_json(
     cleaned_container = get_container_client(cleaned_container_name)
 
     records_written = 0
-    for blob in list_blobs(raw_container, raw_container_name, prefix=None):
+    for blob in list_blobs(raw_container, raw_container_name, prefix=prefix):
         file_name = PurePosixPath(blob.name).name
         if "." not in file_name:
             continue  # not a file with an extension (for example a folder marker)

@@ -31,6 +31,12 @@ retrieval:
   top_k: 5
   rerank_candidate_k: 12
 
+# --- Logging ---
+logging:
+  file_path: logs/app.log
+  file_max_megabytes: 5
+  file_backup_count: 3
+
 # --- LangSmith ---
 langsmith:
   tracing: true
