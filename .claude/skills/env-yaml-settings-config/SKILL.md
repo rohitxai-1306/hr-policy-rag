@@ -28,7 +28,7 @@ project/
 | `.env` (never in YAML) | `settings.yaml` |
 |---|---|
 | API keys, tokens, connection strings | model or deployment names, API version, embedding dimensions |
-| Endpoints and base URLs (`*_ENDPOINT`, `*_URL`, `*_BASE_URL`) | container, bucket, table, collection and index names |
+| Endpoints and base URLs (`*_ENDPOINT`, `*_URL`, `*_BASE_URL`) | bucket, table, collection and index names |
 | | tunables: chunk size, overlap, top-k, batch sizes, limits |
 | | feature flags, tracing flag, environment label, timeouts, retry counts |
 
@@ -95,7 +95,7 @@ Rules, and why:
 
 ## check_settings()
 
-- List only values the app cannot run without: API keys, endpoints, URLs from `.env`. Leave optional integrations (telemetry, tracing, fallback providers, an optional connection string) out unless the user says they are required.
+- List only values the app cannot run without: API keys, endpoints, URLs from `.env`. When a provider is switched (for example the reranker moves to another service), replace the old provider's names in this list with the new provider's, so the app does not stop for a key it no longer uses. Leave optional integrations (telemetry, tracing, fallback providers, an optional connection string) out unless the user says they are required.
 - Report **all** missing names in one message, then `raise SystemExit(...)` - clear message, no traceback.
 - Call it once, first thing in the entry point (`main()` in `main.py`), before any client is built.
 
@@ -108,8 +108,9 @@ Top comment says secrets stay in `.env`. One top-level section per concern, each
 ## Working rules
 
 1. **Start from the user's real `.env`.** Read variable *names* (never print or paste values of keys); build `Settings` from exactly those. Do not invent variables, sections or tunables the user did not ask for. A pasted reference file shows the style, not the contents to copy.
-2. **When moving a value to YAML,** copy its value from `.env`, add the `yaml_config[...]` line, then delete it from `.env` (it would be a confusing duplicate). Warn if an SDK reads that variable straight from the environment (for example a tracing flag the SDK reads itself, which then no longer switches on by itself).
+2. **When moving a value to YAML,** copy its value from `.env`, add the `yaml_config[...]` line, then delete it from `.env` (it would be a confusing duplicate). Warn if an SDK reads that variable straight from the environment (for example a tracing flag the SDK reads itself, which then no longer switches on by itself). The fix is a small `configure_tracing()` that copies the flag back into the environment (see the app-logging-and-exceptions skill).
 3. **Dependencies:** `python-dotenv` and `pyyaml` go in both `requirements.txt` and `pyproject.toml`.
+3a. **Switching a provider:** remove the old provider's attributes from `Settings` and from `check_settings()`, add the new ones, and tell the user which `.env` variables are now unused (do not edit their `.env` yourself).
 4. **Never print, log or echo secrets,** and keep `.env` out of git; offer a `.env.example` with names only if asked.
 5. **Verify:** run `python -c "from src.core.config import settings, check_settings; check_settings()"` with the project venv.
 6. **Tests:** change values with `monkeypatch.setattr(settings, "NAME", ...)`; do not reload the module.

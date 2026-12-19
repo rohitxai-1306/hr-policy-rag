@@ -23,5 +23,6 @@ dependencies = [
     "langchain-qdrant",
     "fastembed",
     "langchain-core",
+    "langgraph",
     "azure-core",
 ]

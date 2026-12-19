@@ -45,6 +45,9 @@ class InvalidInputError(AppError):
 | a write failed | `DocumentSaveError` | `WriteFailure` |
 | a setting is absent | `MissingSettingError` | `ConfigException` |
 | an upstream API call failed | `<Service>RequestError` | `ApiError` |
+| the chat model could not be created or called | `LLMError` | `ModelException` |
+| the rerank service failed or answered in an unexpected shape | `RerankError` | `RerankFailure` |
+| the agent could not be built or could not answer | `AgentError` | `AgentException` |
 | input is wrong | `InvalidInputError` | `BadRequest` (that is an HTTP status, not an app error) |
 
 ## Mapping at the edge (only when there is an API)

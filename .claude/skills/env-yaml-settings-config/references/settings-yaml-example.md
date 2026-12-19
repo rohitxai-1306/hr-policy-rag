@@ -12,9 +12,9 @@ model:
   embedding_deployment: my-embedding-deployment
   embedding_dimensions: 1536
 
-# --- Reranker (optional) ---
+# --- Reranker (optional; served by a provider such as OpenRouter) ---
 rerank:
-  deployment: my-rerank-deployment
+  model: vendor/rerank-model
 
 # --- Object storage ---
 storage:
@@ -43,7 +43,8 @@ logging:
 
 # --- Tracing (optional) ---
 tracing:
-  enabled: true
+  enabled: true            # copied into the environment by configure_tracing()
+  agent_id: my-agent       # with environment: the tracing project is "<agent_id>-<environment>"
   environment: local
 ```
 
@@ -62,13 +63,19 @@ Matching `config.py` lines:
     LOG_FILE_PATH = yaml_config["logging"]["file_path"]
     LOG_FILE_MAX_BYTES = yaml_config["logging"]["file_max_megabytes"] * 1024 * 1024
     LOG_FILE_BACKUP_COUNT = yaml_config["logging"]["file_backup_count"]
+
+    # --- settings.yaml: reranker and tracing ---
+    RERANK_MODEL = yaml_config["rerank"]["model"]
+    TRACING_ENABLED = yaml_config["tracing"]["enabled"]
+    TRACING_AGENT_ID = yaml_config["tracing"]["agent_id"]
+    TRACING_ENVIRONMENT = yaml_config["tracing"]["environment"]
 ```
 
 Typical `.env` counterpart (names only, one endpoint and one key per service):
 
 ```
 MODEL_ENDPOINT=              MODEL_API_KEY=
-RERANK_ENDPOINT=             RERANK_API_KEY=
+PROVIDER_BASE_URL=           PROVIDER_API_KEY=         (the reranker provider's key and URL)
 STORAGE_URL=                 STORAGE_CONNECTION_STRING=
 VECTOR_STORE_URL=            VECTOR_STORE_API_KEY=
 TRACING_ENDPOINT=            TRACING_API_KEY=

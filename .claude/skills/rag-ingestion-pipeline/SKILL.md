@@ -1,7 +1,7 @@
 ---
 name: rag-ingestion-pipeline
 description: >-
-  House pattern for the ingestion side of a RAG app in Python - src/ingestion with loader, parser, processor, chunking and embedding folders, plus a vector store service under src/service/retrieval, all sharing src/core/config.py settings and the shared exceptions and JSON logging. Defines exact folder layout, file and function names, docstring style, error handling (library error -> log with event -> raise AppError from error), logging events, idempotent writes, hybrid dense+sparse vector store and the testing method. Use whenever building, scaffolding, extending or reviewing document ingestion, a document loader, PDF/DOCX/PPTX parsing, a raw-to-JSON processor, text chunking or splitter, embeddings module, a vector store service (Qdrant or another), retriever, "ingest documents", "load from blob/S3", or "build the RAG pipeline" - even if the user names only one of these pieces. Domain independent; swaps cleanly to other storage, embedding or vector providers.
+  House pattern for the ingestion side of a RAG app in Python - src/ingestion with loader, parser, processor, chunking and embedding folders, plus a vector store service under src/service/retrieval, all sharing src/core/config.py settings and the shared exceptions and JSON logging. Defines exact folder layout, file and function names, docstring style, error handling (library error -> log with event -> raise AppError from error), logging events, idempotent writes, hybrid dense+sparse vector store and the testing method. Use whenever building, scaffolding, extending or reviewing document ingestion, a document loader, PDF/DOCX/PPTX parsing, a raw-to-JSON processor, text chunking or splitter, embeddings module, a vector store service, retriever, "ingest documents", "load from object storage", or "build the RAG pipeline" - even if the user names only one of these pieces. Domain independent; the reference code uses one provider per piece and swaps to others by changing only the SDK calls.
 ---
 
 # RAG ingestion pipeline pattern
@@ -16,8 +16,9 @@ Configuration (`.env` + `settings.yaml` + `config.py`) follows the **env-yaml-se
 src/
 ├── core/        config.py, settings.yaml            (env-yaml-settings-config skill)
 ├── cli/         ingest.py (python -m src.cli.ingest)   -> references/pipeline.md
+│                chat.py (query side, one file per command)
 ├── main.py      app entry point
-├── utils/       exceptions.py, logging.py            (app-logging-and-exceptions skill; errors and events: references/errors-and-events.md)
+├── utils/       exceptions.py, logging.py, tracing.py  (app-logging-and-exceptions skill; errors and events: references/errors-and-events.md)
 ├── ingestion/
 │   ├── loader/      document_loader.py               -> references/loader.md
 │   ├── parser/      pdf_parser.py, docx_parser.py, pptx_parser.py, blob_parser.py
@@ -28,8 +29,12 @@ src/
 │   └── embedding/   embedding.py                     -> references/embedding.md
 └── service/
     └── retrieval/
-        └── vector_store/  qdrant_service.py          -> references/vector-store.md
+        ├── vector_store/  qdrant_service.py          -> references/vector-store.md
+        ├── reranker/      reranking.py               (query side, not covered by this skill)
+        └── retrieval_pipeline.py                     (query side: build the agent, ask())
 ```
+
+The query side (`reranker/`, `retrieval_pipeline.py`, an `agent/` package, a `gateway/client.py` for the chat model, `cli/chat.py`) shares the layout rules below but is outside this skill: it only reads what ingestion built and never ingests.
 
 `src/cli/ingest.py` is the thin runnable entry point for `ingestion_pipeline.py` (command-line code lives in a `cli/` folder, one file per command, never a `cli.py` file); `src/main.py` is the app's own entry point. Every folder has an empty `__init__.py`. Folders are singular nouns by role (`loader`, `parser`, `chunking`, `embedding`). The processor and the pipeline (`ingestion_pipeline.py`, named after its job so it is not confused with the retrieval pipeline) sit directly in `ingestion/`. The vector store service is **not** under `ingestion/`: ingestion only calls its `build_vector_store`; the query side calls `load_vector_store` and `get_retriever`. The folder is always `vector_store/` and the file is named after the store: `<store>_service.py`.
 
@@ -49,7 +54,7 @@ query side: load_vector_store() --> get_retriever()
 1. `utils/exceptions.py`, `utils/logging.py` (templates in the app-logging-and-exceptions skill; this pipeline's errors and events in `references/errors-and-events.md`).
 2. `core/config.py` + `settings.yaml` (other skill). Settings used here: storage connection/URL and the two container names, embedding endpoint/key/API version/deployment/dimensions, vector store URL/key/collection names, `CHUNK_SIZE`, `CHUNK_OVERLAP`, `TOP_K`.
 3. loader, parser, processor, chunking, embedding, vector store service, then `ingestion_pipeline.py` and `cli/ingest.py` (`references/pipeline.md`), in that order, each from its reference file.
-4. The entry points (`src/cli/ingest.py`, and `src/main.py` for the app) call `check_settings()`, `configure_logging(...)` (with the log-file settings), `configure_telemetry(...)`. Settings are checked once there, never inside the pipeline.
+4. The entry points (`src/cli/ingest.py`, and `src/main.py` for the app) call `check_settings()`, `configure_logging(...)` (with the log-file settings), `configure_telemetry(...)`. An entry point that also calls a model adds `configure_tracing()`; ingestion does not. Settings are checked once there, never inside the pipeline.
 5. Dependencies in both `requirements.txt` and `pyproject.toml`: `python-dotenv pyyaml langchain langchain-core langchain-openai langchain-text-splitters langchain-qdrant qdrant-client fastembed azure-core azure-identity azure-storage-blob azure-monitor-opentelemetry pypdf python-docx python-pptx`. Replace the vendor ones if the stack differs.
 
 ## Coding pattern (applies to every module)
