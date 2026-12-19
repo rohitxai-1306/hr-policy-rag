@@ -3,6 +3,8 @@ pyyaml
 openai
 langchain
 langchain-openai
+langchain-cohere
+cohere
 langsmith
 qdrant-client
 azure-identity

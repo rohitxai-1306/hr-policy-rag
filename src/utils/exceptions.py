@@ -51,3 +51,11 @@ class EmbeddingError(AppError):
 
 class VectorStoreError(AppError):
     """The vector store (Qdrant) could not be reached, built or searched."""
+
+
+class LLMError(AppError):
+    """The chat model could not be created or could not answer."""
+
+
+class RerankError(AppError):
+    """The rerank service could not be reached or answered in an unexpected shape."""
