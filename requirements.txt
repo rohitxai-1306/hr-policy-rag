@@ -17,4 +17,5 @@ langchain-qdrant
 fastembed
 langchain-core
 langgraph
+streamlit
 azure-core

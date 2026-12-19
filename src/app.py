@@ -1,0 +1,244 @@
+"""Streamlit app: chat with the HR assistant in the browser.
+
+Run from the project root:
+
+    streamlit run src/app.py
+
+The collection must already be filled: run python -m src.cli.ingest once first.
+Logs go to logs/app.log only (the terminal stays quiet). Everything the CLI chat does is here
+too: memory per conversation, a new conversation, the agent's debug steps, friendly errors.
+"""
+
+import sys
+import time
+import uuid
+from pathlib import Path
+
+# `streamlit run src/app.py` puts src/ on the path, not the project root. Add the root so the
+# `from src...` imports used everywhere else in the project work here too.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import streamlit as st  # noqa: E402
+
+from src.core.config import check_settings, settings  # noqa: E402
+from src.service.retrieval.retrieval_pipeline import ask, build_agent  # noqa: E402
+from src.utils.exceptions import AppError  # noqa: E402
+from src.utils.logging import configure_logging, configure_telemetry  # noqa: E402
+
+APP_TITLE = "HR Policy Assistant"
+EXAMPLE_QUESTIONS = [
+    ("🏖️", "How many paid annual leave days do I get?"),
+    ("📋", "What is the notice period during probation?"),
+    ("🏠", "Can I work from home every day?"),
+    ("🔁", "What happens to my leave during my notice period?"),
+    ("👶", "How many weeks of maternity leave am I entitled to?"),
+]
+SAFETY_FEATURES = [
+    "Answers only from the HR policy documents (no guessing)",
+    "Remembers earlier questions in the same conversation",
+    "Emails and card numbers you type are redacted before the model sees them",
+    "Failed model and search calls are retried automatically",
+    "Hard limits on model calls and searches per question",
+    "Repeated identical questions are answered from a cache",
+]
+
+CSS = """
+<style>
+    .block-container {padding-top: 1.6rem; max-width: 880px;}
+    .hero {
+        background: linear-gradient(120deg, #4f46e5 0%, #7c3aed 55%, #db2777 100%);
+        border-radius: 18px; padding: 1.5rem 1.8rem; color: white; margin-bottom: 1.1rem;
+        box-shadow: 0 8px 24px rgba(79, 70, 229, 0.25);
+    }
+    .hero h1 {margin: 0; font-size: 1.9rem; color: white;}
+    .hero p {margin: .35rem 0 0 0; opacity: .92; font-size: 1rem;}
+    .chip {
+        display: inline-block; padding: .18rem .65rem; margin: .15rem .25rem .15rem 0;
+        border-radius: 999px; font-size: .78rem; background: rgba(124, 58, 237, .12);
+        color: #6d28d9; border: 1px solid rgba(124, 58, 237, .25);
+    }
+    .chip.ok {background: rgba(16, 185, 129, .12); color: #047857; border-color: rgba(16, 185, 129, .3);}
+    .chip.off {background: rgba(107, 114, 128, .12); color: #4b5563; border-color: rgba(107, 114, 128, .3);}
+    .stat {
+        border-radius: 12px; padding: .6rem .8rem; text-align: center;
+        background: rgba(124, 58, 237, .08); border: 1px solid rgba(124, 58, 237, .18);
+    }
+    .stat b {display: block; font-size: 1.3rem;}
+    .stat span {font-size: .75rem; opacity: .75;}
+    [data-testid="stChatMessage"] {border-radius: 14px; padding: .8rem 1rem;}
+    .answer-meta {font-size: .76rem; opacity: .6; margin-top: .2rem;}
+    div.stButton > button {border-radius: 12px; text-align: left; justify-content: flex-start;}
+</style>
+"""
+
+
+@st.cache_resource(show_spinner="Setting up the assistant (happens once)...")
+def get_agent(debug: bool):
+    """Check settings, set up logging and build the agent. Cached: the agent is built once per debug setting."""
+    check_settings()
+    configure_logging(
+        log_file_path=settings.LOG_FILE_PATH,
+        log_file_max_bytes=settings.LOG_FILE_MAX_BYTES,
+        log_file_backups=settings.LOG_FILE_BACKUP_COUNT,
+        log_to_terminal=False,
+    )
+    configure_telemetry(settings.APPLICATION_INSIGHTS_CONNECTION_STRING)
+    return build_agent(debug=debug)
+
+
+def start_new_conversation() -> None:
+    """Forget the conversation: a new thread_id gives the agent a fresh memory."""
+    st.session_state.thread_id = uuid.uuid4().hex
+    st.session_state.messages = []
+    st.session_state.pending_question = None
+
+
+def init_session() -> None:
+    """Set the per-visitor state once."""
+    if "thread_id" not in st.session_state:
+        start_new_conversation()
+    st.session_state.setdefault("seconds", [])
+
+
+def chat_as_text() -> str:
+    """The conversation as plain text, for the download button."""
+    lines = [f"{APP_TITLE} - conversation", ""]
+    for message in st.session_state.messages:
+        speaker = "You" if message["role"] == "user" else "Assistant"
+        lines += [f"{speaker}: {message['content']}", ""]
+    return "\n".join(lines)
+
+
+def render_sidebar() -> bool:
+    """Draw the sidebar. Returns the debug switch."""
+    with st.sidebar:
+        st.markdown("### 🤖 HR Assistant")
+        if st.button("➕ New conversation", use_container_width=True, type="primary"):
+            start_new_conversation()
+            st.rerun()
+        if st.session_state.messages:
+            st.download_button(
+                "⬇️ Download chat",
+                chat_as_text(),
+                file_name="hr-assistant-chat.txt",
+                use_container_width=True,
+            )
+
+        questions = len([m for m in st.session_state.messages if m["role"] == "user"])
+        average = sum(st.session_state.seconds) / len(st.session_state.seconds) if st.session_state.seconds else 0
+        left, right = st.columns(2)
+        left.markdown(f'<div class="stat"><b>{questions}</b><span>questions</span></div>', unsafe_allow_html=True)
+        right.markdown(f'<div class="stat"><b>{average:.1f}s</b><span>avg answer</span></div>', unsafe_allow_html=True)
+
+        st.divider()
+        st.markdown("**How it answers**")
+        st.markdown(
+            f'<span class="chip">search top {settings.RERANK_CANDIDATE_K}</span>'
+            f'<span class="chip">rerank keeps {settings.TOP_K}</span>'
+            f'<span class="chip">{settings.RERANK_MODEL}</span>'
+            f'<span class="chip">{settings.AZURE_OPENAI_CHAT_DEPLOYMENT}</span>'
+            f'<span class="chip">{settings.QDRANT_COLLECTION_NAME}</span>',
+            unsafe_allow_html=True,
+        )
+        tracing_on = bool(settings.LANGSMITH_TRACING and settings.LANGSMITH_API_KEY)
+        st.markdown(
+            f'<span class="chip {"ok" if tracing_on else "off"}">'
+            f'LangSmith tracing {"on" if tracing_on else "off"}</span>',
+            unsafe_allow_html=True,
+        )
+
+        with st.expander("🛡️ Built-in safeguards"):
+            for feature in SAFETY_FEATURES:
+                st.markdown(f"- {feature}")
+
+        st.divider()
+        debug = st.toggle(
+            "Debug mode",
+            value=False,
+            help="Prints every agent step (model calls, searches) to the terminal running Streamlit. Rebuilds the agent.",
+        )
+        st.caption(f"Conversation id: `{st.session_state.thread_id[:8]}`")
+    return debug
+
+
+def render_welcome() -> None:
+    """Shown before the first question: what to ask, with one-click examples."""
+    st.markdown("##### Try one of these")
+    for icon, question in EXAMPLE_QUESTIONS:
+        if st.button(f"{icon}  {question}", key=f"example-{question}", use_container_width=True):
+            st.session_state.pending_question = question
+            st.rerun()
+
+
+def render_history() -> None:
+    """Draw the earlier messages of this conversation."""
+    for message in st.session_state.messages:
+        avatar = "🧑" if message["role"] == "user" else "🤖"
+        with st.chat_message(message["role"], avatar=avatar):
+            if message.get("is_error"):
+                st.error(message["content"])
+            else:
+                st.markdown(message["content"])
+            if message.get("seconds") is not None:
+                st.markdown(f'<div class="answer-meta">answered in {message["seconds"]:.1f}s</div>', unsafe_allow_html=True)
+
+
+def answer_question(agent, question: str) -> None:
+    """Ask the agent, show the answer, and keep both messages in the conversation."""
+    st.session_state.messages.append({"role": "user", "content": question})
+    with st.chat_message("user", avatar="🧑"):
+        st.markdown(question)
+
+    with st.chat_message("assistant", avatar="🤖"):
+        started = time.perf_counter()
+        try:
+            with st.spinner("Searching the HR policies..."):
+                answer = ask(agent, question, st.session_state.thread_id)
+            seconds = time.perf_counter() - started
+            st.markdown(answer)
+            st.markdown(f'<div class="answer-meta">answered in {seconds:.1f}s</div>', unsafe_allow_html=True)
+            st.session_state.messages.append(
+                {"role": "assistant", "content": answer, "seconds": seconds}
+            )
+            st.session_state.seconds.append(seconds)
+        except AppError as error:
+            message = f"Sorry, something went wrong ({error}). Please try again."
+            st.error(message)
+            st.session_state.messages.append({"role": "assistant", "content": message, "is_error": True})
+
+
+def main() -> None:
+    """Draw the page and handle one question per run."""
+    st.set_page_config(page_title=APP_TITLE, page_icon="🤖", layout="centered")
+    st.markdown(CSS, unsafe_allow_html=True)
+    init_session()
+    debug = render_sidebar()
+
+    st.markdown(
+        f'<div class="hero"><h1>🤖 {APP_TITLE}</h1>'
+        "<p>Ask anything about company HR policy: leave, work from home, notice period, maternity and more.</p></div>",
+        unsafe_allow_html=True,
+    )
+
+    try:
+        agent = get_agent(debug)
+    except SystemExit as error:  # check_settings() lists the missing settings
+        st.error(f"Settings are missing: {error}")
+        st.stop()
+    except AppError as error:
+        st.error(f"Could not start the assistant: {error}. Has `python -m src.cli.ingest` been run?")
+        st.stop()
+
+    render_history()
+    if not st.session_state.messages:
+        render_welcome()
+
+    typed = st.chat_input("Ask a question about HR policy...")
+    question = typed or st.session_state.pending_question
+    st.session_state.pending_question = None
+    if question:
+        answer_question(agent, question)
+        st.rerun()  # redraw so the sidebar counters include this question
+
+
+main()

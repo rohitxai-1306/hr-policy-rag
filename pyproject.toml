@@ -24,5 +24,6 @@ dependencies = [
     "fastembed",
     "langchain-core",
     "langgraph",
+    "streamlit",
     "azure-core",
 ]
