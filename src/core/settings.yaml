@@ -7,9 +7,9 @@ azure_openai:
   embedding_deployment: text-embedding-3-small
   embedding_dimensions: 1536
 
-# --- Reranker ---
+# --- Reranker (served by OpenRouter) ---
 rerank:
-  deployment: Cohere-rerank-v4.0-fast
+  model: cohere/rerank-4-pro
 
 # --- Azure Blob Storage ---
 storage:

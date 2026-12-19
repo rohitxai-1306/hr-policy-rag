@@ -3,15 +3,14 @@
 Retrieval (Qdrant hybrid search) is fast but rough. The reranker reads the question and
 each candidate chunk together, scores how well they match, and keeps the best few.
 
-The model is the Foundry deployment named in settings.yaml (RERANK_DEPLOYMENT,
-Cohere-rerank-v4.0-fast), used through LangChain's CohereRerank. The endpoint and
-key come from .env (AZURE_RERANK_ENDPOINT, AZURE_RERANK_API_KEY).
+The model is Cohere rerank 4 Pro, served by OpenRouter (RERANK_MODEL in settings.yaml,
+cohere/rerank-4-pro). The key and the base URL come from .env (OPENROUTER_API_KEY,
+OPENROUTER_BASE_URL). It is a plain REST call: POST {base URL}/rerank.
 """
 
 import logging
 
-import cohere
-from langchain_cohere import CohereRerank
+import requests
 from langchain_core.documents import Document
 
 from src.core.config import settings
@@ -22,20 +21,6 @@ logger = logging.getLogger(__name__)
 # Seconds to wait for the rerank service to answer.
 RERANK_TIMEOUT_SECONDS = 30
 
-# The endpoint in .env is the full rerank URL. The Cohere client adds this path itself,
-# so it is cut off before the URL is handed over.
-RERANK_PATH = "/v2/rerank"
-
-
-def get_reranker(top_n: int) -> CohereRerank:
-    """Connect to the Cohere rerank deployment on Azure. It keeps the best `top_n` documents."""
-    client = cohere.ClientV2(
-        settings.AZURE_RERANK_API_KEY,
-        base_url=settings.AZURE_RERANK_ENDPOINT.removesuffix(RERANK_PATH),
-        timeout=RERANK_TIMEOUT_SECONDS,
-    )
-    return CohereRerank(client=client, model=settings.RERANK_DEPLOYMENT, top_n=top_n)
-
 
 def rerank(
     query: str,
@@ -45,7 +30,8 @@ def rerank(
     """Return the `top_n` best candidates for the query, best first.
 
     Each returned Document is a copy with `relevance_score` added to its metadata.
-    Raises InvalidInputError for an empty query and RerankError when the service fails.
+    Raises InvalidInputError for an empty query and RerankError when the service fails
+    or answers in an unexpected shape.
     """
     if not query.strip():
         logger.error("Empty query given to the reranker", extra={"event": "rerank_query_empty"})
@@ -57,16 +43,48 @@ def rerank(
 
     top_n = min(top_n, len(candidates))
     try:
-        reranked = get_reranker(top_n).compress_documents(candidates, query)
-    except Exception as error:  # the Cohere client raises its own error types (API, timeout, connection)
+        response = requests.post(
+            f"{settings.OPENROUTER_BASE_URL.rstrip('/')}/rerank",
+            headers={
+                "Authorization": f"Bearer {settings.OPENROUTER_API_KEY}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "model": settings.RERANK_MODEL,
+                "query": query,
+                "documents": [candidate.page_content for candidate in candidates],
+                "top_n": top_n,
+            },
+            timeout=RERANK_TIMEOUT_SECONDS,
+        )
+        response.raise_for_status()
+    except requests.RequestException as error:  # connection, timeout and HTTP error statuses
         logger.error(
             "Could not call the rerank service",
-            extra={"event": "rerank_failed", "deployment": settings.RERANK_DEPLOYMENT, "candidates": len(candidates)},
+            extra={"event": "rerank_failed", "model": settings.RERANK_MODEL, "candidates": len(candidates)},
         )
         raise RerankError("could not call the rerank service") from error
+
+    # Each result carries an "index" back into the candidates list and a score, best match first.
+    try:
+        reranked = []
+        for result in response.json()["results"]:
+            candidate = candidates[result["index"]]
+            reranked.append(
+                Document(
+                    page_content=candidate.page_content,
+                    metadata={**candidate.metadata, "relevance_score": result["relevance_score"]},
+                )
+            )
+    except (ValueError, KeyError, IndexError, TypeError) as error:
+        logger.error(
+            "Rerank service answered in an unexpected shape",
+            extra={"event": "rerank_response_invalid", "model": settings.RERANK_MODEL},
+        )
+        raise RerankError("rerank service answered in an unexpected shape") from error
 
     logger.info(
         "Reranked the candidates",
         extra={"event": "documents_reranked", "candidates": len(candidates), "returned": len(reranked), "top_n": top_n},
     )
-    return list(reranked)
+    return reranked
