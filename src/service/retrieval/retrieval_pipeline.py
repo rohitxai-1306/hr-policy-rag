@@ -1,11 +1,8 @@
-"""Retrieval pipeline: wire the components into one agent, and the ask() flow that drives it.
+"""Retrieval pipeline: build the HR assistant agent, then ask it questions.
 
-    question -> agent (search tool + short-term memory) -> answer
-                         |
-                         +-> search tool: Qdrant hybrid search -> rerank -> cited chunks
+    question -> agent (search tool + memory) -> answer
 
-Ingestion is separate (ingestion/ingestion_pipeline.py). build_hr_assistant() only connects to
-the Qdrant collection that ingestion already built; it never ingests.
+Ingestion is separate. This only reads the Qdrant collection that ingestion already built.
 """
 
 import logging
@@ -22,44 +19,50 @@ from src.utils.exceptions import AgentError, InvalidInputError
 logger = logging.getLogger(__name__)
 
 
-def build_hr_assistant(use_memory: bool = True, debug: bool = False):
+def build_agent(use_memory: bool = True, debug: bool = False):
     """Connect to the HR policy collection and build the agent (model + search tool + memory).
 
-    Returns the agent; drive it with ask(). With use_memory the agent remembers earlier turns
-    of the same thread_id. Raises VectorStoreError if the collection is missing or empty (run
-    ingestion once to fill it), and AgentError if the agent cannot be built.
+    use_memory=True lets the agent remember earlier turns of the same thread_id.
+    debug=True prints every step of the agent to the terminal.
+    Raises VectorStoreError if the collection is missing or empty (run ingestion once).
     """
-    vector_store = load_vector_store(settings.QDRANT_COLLECTION_NAME)
-    checkpointer = InMemorySaver() if use_memory else None
-    return create_hr_agent(
-        get_llm(),
-        [create_search_tool(vector_store)],
+    vector_store = load_vector_store(settings.QDRANT_COLLECTION_NAME)  # 1 connect to the policies
+    tools = [create_search_tool(vector_store)]  # 2 the search tool
+    checkpointer = InMemorySaver() if use_memory else None  # 3 the memory
+
+    return create_hr_agent(  # 4 model + tools + memory
+        llm=get_llm(),
+        tools=tools,
         checkpointer=checkpointer,
         debug=debug,
     )
 
 
 def ask(agent, question: str, thread_id: str = "default-session") -> str:
-    """Run one turn through the agent and return the answer text.
+    """Ask one question and return the answer text.
 
-    The same thread_id across calls means the agent remembers earlier turns. Use a different
-    thread_id to start a new conversation (for example one per chat window).
-    Raises InvalidInputError for an empty question and AgentError if the agent fails.
+    The same thread_id remembers earlier turns; a new thread_id starts a new conversation.
     """
     if not question.strip():
-        logger.error("Empty question given to the agent", extra={"event": "question_empty"})
         raise InvalidInputError("the question must not be empty")
 
     try:
         response = agent.invoke(
-            {"messages": [{"role": "user", "content": question}]},
-            config={"configurable": {"thread_id": thread_id}},
+            {
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": question,
+                    }
+                ]
+            },
+            config={
+                "configurable": {
+                    "thread_id": thread_id,
+                }
+            },
         )
-        # .text is the plain answer string, even when the model returns content as a list of blocks.
-        answer = response["messages"][-1].text
+        return response["messages"][-1].text
     except Exception as error:  # the agent, its middleware and the model raise many kinds of errors
         logger.error("The agent could not answer", extra={"event": "ask_failed", "thread_id": thread_id})
         raise AgentError("the agent could not answer the question") from error
-
-    logger.info("Answered a question", extra={"event": "question_answered", "thread_id": thread_id})
-    return answer

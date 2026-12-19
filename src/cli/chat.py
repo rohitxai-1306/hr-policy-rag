@@ -13,7 +13,7 @@ import sys
 import uuid
 
 from src.core.config import check_settings, settings
-from src.service.retrieval.retrieval_pipeline import ask, build_hr_assistant
+from src.service.retrieval.retrieval_pipeline import ask, build_agent
 from src.utils.exceptions import AppError
 from src.utils.logging import configure_logging, configure_telemetry
 
@@ -67,7 +67,7 @@ def main() -> int:
     configure_telemetry(settings.APPLICATION_INSIGHTS_CONNECTION_STRING)
 
     try:
-        agent = build_hr_assistant(debug=arguments.debug)
+        agent = build_agent(debug=arguments.debug)
     except AppError as error:
         print(f"Could not start the chat: {error}", file=sys.stderr)
         return 1
