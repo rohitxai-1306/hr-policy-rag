@@ -27,4 +27,10 @@ dependencies = [
     "streamlit",
     "langgraph-cli[inmem]",
     "azure-core",
+    "pydantic",
+    "langchain-anthropic",
+    "litellm",
+    "langchain-litellm",
+    "openevals",
+    "azure-ai-contentsafety>=1.1.0b1",
 ]
