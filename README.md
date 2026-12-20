@@ -1,15 +1,30 @@
 # 🧑‍💼 HR Policy RAG
 
-Ask questions about company HR policies in plain English and get a **short answer with sources**.
-The assistant only answers from the policy documents you give it.
+Ask questions about company HR policies in plain English and get a **short answer you can check**.
+The assistant only answers from the policy documents you give it, and shows the passages it used.
 
 ## ✨ What it does
 
+**Answers**
 - 📄 Reads HR policy files (PDF, Word, PowerPoint, text)
 - 🔎 Finds the most relevant passages with hybrid search (keyword + meaning)
 - 🎯 Re-ranks them so only the best 5 are used
-- 🤖 An AI agent writes the answer and cites where it came from
+- 🤖 An AI agent writes the answer from those passages
 - 💬 Remembers the conversation, so follow-up questions work
+
+**Chat screen**
+- ⚡ Streams the answer as it is written
+- 🔄 Shows live progress ("Searching the policy documents...", "Found 12 passages...")
+- 💭 Shows a short summary of the model's reasoning (optional, see Settings)
+- 📊 Shows how many tokens each answer used, reasoning tokens included
+- 📄 **Sources** box under each answer: the policy file, the passage and its match score
+- 👍 / 👎 **Feedback** under each answer, logged and attached to the LangSmith trace
+
+**Safeguards**
+- Emails and card numbers you type are hidden from the model
+- Failed model and search calls are retried; model calls and searches per question are capped
+- A refusal from the model is handled, not shown as an answer
+- Repeated identical questions are answered from a cache
 
 ## 🗺️ How it works
 
@@ -27,9 +42,10 @@ flowchart LR
         AG -->|"calls search tool"| S["Hybrid search<br/>top 12 chunks"]
         S --> R["Rerank<br/>keep best 5"]
         R --> AG
-        AG --> ANS["Answer with sources"]
+        AG -->|"streams events"| UI["Chat screen<br/>answer, progress, reasoning,<br/>sources, token counts"]
     end
     Q -.-> S
+    UI -->|"thumbs up / down"| LS["App log and<br/>LangSmith trace"]
 ```
 
 ### One question, step by step
@@ -43,12 +59,17 @@ sequenceDiagram
     participant Rerank as Reranker
     User->>App: How many leave days do I get?
     App->>Agent: question + conversation id
+    Agent-->>App: progress: Looking up leave days
     Agent->>Search: search policies
     Search-->>Agent: 12 candidate chunks
     Agent->>Rerank: score the 12 chunks
     Rerank-->>Agent: best 5
-    Agent-->>App: grounded answer with sources
-    App-->>User: show answer
+    Agent-->>App: sources: the 5 passages
+    Agent-->>App: reasoning summary and answer, piece by piece
+    Agent-->>App: token counts
+    App-->>User: streamed answer, sources, thumbs up / down
+    User->>App: thumbs up
+    App->>App: log it and attach it to the LangSmith trace
 ```
 
 ## 🧰 Tech stack
@@ -61,7 +82,7 @@ sequenceDiagram
 | Reranker | Cohere `rerank-4-pro` via OpenRouter |
 | Agent | LangChain + LangGraph |
 | File storage | Azure Blob Storage |
-| Tracing | LangSmith |
+| Tracing and feedback | LangSmith |
 | UI | Streamlit, terminal chat, LangGraph Studio |
 
 ## 🚀 Quick start
@@ -88,35 +109,50 @@ python -m src.cli.ingest
 **4. Ask questions**
 
 ```bash
-streamlit run src/app.py      # web chat
-python -m src.cli.chat        # terminal chat
-python -m src.main            # demo with sample questions
-langgraph dev                 # LangGraph Studio
+streamlit run src/app.py              # web chat
+python -m src.cli.chat                # terminal chat, streams the answer
+python -m src.cli.chat --reasoning    # also show the reasoning summary
+python -m src.main                    # demo with sample questions
+langgraph dev                         # LangGraph Studio
 ```
 
 ## 📁 Project layout
 
 ```
 src/
-├── agent/hr_assistant/   the agent: prompts and search tool
+├── agent/hr_assistant/   the agent: prompts, search tool, middleware
 ├── ingestion/            load, parse, chunk, embed
-├── service/retrieval/    Qdrant search, reranker, pipeline
+├── service/retrieval/    Qdrant search, reranker, pipeline, streaming
 ├── core/                 settings (config.py + settings.yaml)
 ├── gateway/              model client
 ├── cli/                  ingest and chat commands
-├── utils/                logging, tracing, errors
+├── utils/                logging, tracing, feedback, errors
 ├── app.py                Streamlit UI
 └── studio.py             LangGraph Studio graph
 data/                     sample HR policies (+ unrelated "noise" files)
 docs/commands/            Azure setup commands
 ```
 
+How a streamed answer is built: the agent runs as usual, and `service/retrieval/streaming.py` turns
+its stream into five simple events (`progress`, `reasoning`, `token`, `sources`, `usage`). The
+Streamlit app and the terminal chat each draw those events their own way.
+
 ## ⚙️ Settings
 
 - **Secrets** (API keys, endpoints) live only in `.env`, which is never committed.
-- **Tunable values** (chunk size 500, overlap 60, retrieve 12, keep 5) live in `src/core/settings.yaml`.
+- **Tunable values** live in `src/core/settings.yaml`:
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `chunking.chunk_size` / `chunk_overlap` | 500 / 60 | How documents are split |
+| `retrieval.rerank_candidate_k` / `top_k` | 12 / 5 | Passages searched, then kept after reranking |
+| `reasoning.enabled` | `true` | Shows the reasoning summary. Switches the model to the Azure Responses API. Set `false` for the normal chat API |
+| `reasoning.effort` | `low` | How hard the model thinks: low, medium or high |
+| `langsmith.tracing` | `true` | Sends traces (and thumbs feedback) to LangSmith when `LANGSMITH_API_KEY` is set |
 
 ## 📝 Notes
 
+- Feedback is always written to `logs/app.log`. It reaches LangSmith only when tracing is on.
+- The token counts include reasoning tokens. Azure reports that number per call, so it can vary from run to run.
 - The sample documents in `data/` are fictional.
 - The `data/noise/` files are unrelated company documents, used to show that retrieval ignores off-topic content.
