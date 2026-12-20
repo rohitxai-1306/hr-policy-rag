@@ -6,6 +6,15 @@ azure_openai:
   chat_deployment: gpt-5-mini
   embedding_deployment: text-embedding-3-small
   embedding_dimensions: 1536
+  responses_api_version: "2025-04-01-preview"   # only used when reasoning.enabled is true (see below)
+
+# --- Reasoning summary (shown in the chat screens) ---
+# true: the chat model runs on the Azure Responses API, which can return a short summary of its
+# thinking. false: normal chat, no summary. Token counts (including reasoning tokens) work either way.
+reasoning:
+  enabled: true
+  effort: low        # low | medium | high
+  summary: auto      # auto | concise | detailed
 
 # --- Reranker (served by OpenRouter) ---
 rerank:

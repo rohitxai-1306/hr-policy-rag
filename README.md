@@ -10,6 +10,7 @@ The assistant only answers from the policy documents you give it.
 - 🎯 Re-ranks them so only the best 5 are used
 - 🤖 An AI agent writes the answer and cites where it came from
 - 💬 Remembers the conversation, so follow-up questions work
+- ⚡ Streams the answer as it is written, with live progress, a reasoning summary and token counts
 
 ## 🗺️ How it works
 
@@ -89,7 +90,7 @@ python -m src.cli.ingest
 
 ```bash
 streamlit run src/app.py      # web chat
-python -m src.cli.chat        # terminal chat
+python -m src.cli.chat        # terminal chat (streams the answer; add --reasoning to see the summary)
 python -m src.main            # demo with sample questions
 langgraph dev                 # LangGraph Studio
 ```
@@ -115,6 +116,7 @@ docs/commands/            Azure setup commands
 
 - **Secrets** (API keys, endpoints) live only in `.env`, which is never committed.
 - **Tunable values** (chunk size 500, overlap 60, retrieve 12, keep 5) live in `src/core/settings.yaml`.
+- **Reasoning summary:** `reasoning.enabled` in `settings.yaml` switches the model to the Azure Responses API so the chat can show a short summary of its thinking. Set it to `false` for the normal chat API.
 
 ## 📝 Notes
 

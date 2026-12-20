@@ -27,6 +27,12 @@ class Settings:
     AZURE_OPENAI_CHAT_DEPLOYMENT = yaml_config["azure_openai"]["chat_deployment"]
     AZURE_OPENAI_EMBEDDING_DEPLOYMENT = yaml_config["azure_openai"]["embedding_deployment"]
     EMBEDDING_DIMENSIONS = yaml_config["azure_openai"]["embedding_dimensions"]
+    AZURE_OPENAI_RESPONSES_API_VERSION = yaml_config["azure_openai"]["responses_api_version"]
+
+    # --- settings.yaml: reasoning summary ---
+    REASONING_ENABLED = yaml_config["reasoning"]["enabled"]
+    REASONING_EFFORT = yaml_config["reasoning"]["effort"]
+    REASONING_SUMMARY = yaml_config["reasoning"]["summary"]
 
     # --- Reranker (Cohere rerank 4 Pro through OpenRouter; the key and URL are in the OpenRouter block below) ---
     RERANK_MODEL = yaml_config["rerank"]["model"]
