@@ -5,7 +5,8 @@ few chunks. The result is plain text with the source file named, so the agent ca
 The agent decides when to call the tool (see agent.py).
 
 While it works, the tool sends short progress messages ("Found 12 passages...") through
-runtime.stream_writer. The streaming chat screens show them live; a normal ask() ignores them.
+runtime.stream_writer, and at the end the passages it used, so the chat screens can show the
+sources. The streaming chat screens show them live; a normal ask() ignores them.
 """
 
 import logging
@@ -49,6 +50,18 @@ def create_search_tool(vector_store: QdrantVectorStore):
 
         sources = sorted({chunk.metadata.get("source", "unknown") for chunk in top_chunks})
         progress(f"Using: {', '.join(sources)}")
+        progress(
+            {
+                "sources": [
+                    {
+                        "source": chunk.metadata.get("source", "unknown"),
+                        "text": chunk.page_content,
+                        "score": chunk.metadata.get("relevance_score"),
+                    }
+                    for chunk in top_chunks
+                ]
+            }
+        )
         return "\n\n".join(
             f"[Source: {chunk.metadata.get('source', 'unknown')}]\n{chunk.page_content}" for chunk in top_chunks
         )

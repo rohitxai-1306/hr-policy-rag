@@ -10,6 +10,7 @@ The assistant only answers from the policy documents you give it.
 - 🎯 Re-ranks them so only the best 5 are used
 - 🤖 An AI agent writes the answer and cites where it came from
 - 💬 Remembers the conversation, so follow-up questions work
+- 📄 Shows the policy passages behind each answer (Sources) and has 👍 / 👎 feedback, sent to LangSmith when tracing is on
 - ⚡ Streams the answer as it is written, with live progress, a reasoning summary and token counts
 
 ## 🗺️ How it works

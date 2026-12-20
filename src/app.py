@@ -8,6 +8,7 @@ The collection must already be filled: run python -m src.cli.ingest once first.
 Logs go to logs/app.log only (the terminal stays quiet). Everything the CLI chat does is here
 too: memory per conversation, a new conversation, the agent's debug steps, friendly errors.
 The answer is streamed as it is written, with live progress, the reasoning summary and token counts.
+Under each answer: the policy passages it used (Sources) and thumbs up / down buttons.
 """
 
 import sys
@@ -25,6 +26,7 @@ from src.core.config import check_settings, settings  # noqa: E402
 from src.service.retrieval.retrieval_pipeline import build_agent  # noqa: E402
 from src.service.retrieval.streaming import stream_answer  # noqa: E402
 from src.utils.exceptions import AppError  # noqa: E402
+from src.utils.feedback import send_feedback  # noqa: E402
 from src.utils.logging import configure_logging, configure_telemetry  # noqa: E402
 
 APP_TITLE = "HR Policy Assistant"
@@ -199,9 +201,39 @@ def render_how_it_answered(steps: list[str], reasoning: str) -> None:
             st.markdown(reasoning)
 
 
+def render_sources(sources: list[dict]) -> None:
+    """A closed box under an answer: the policy passages the assistant read, best match first."""
+    if not sources:
+        return
+    with st.expander(f"📄 Sources ({len(sources)})"):
+        for number, item in enumerate(sources, start=1):
+            score = f" &middot; match {item['score']:.2f}" if item.get("score") is not None else ""
+            st.markdown(f"**{number}. {item['source']}**{score}", unsafe_allow_html=True)
+            st.markdown("> " + item["text"].strip().replace("\n", "\n> "))
+
+
+def save_feedback(index: int, key: str) -> None:
+    """Called when the user clicks a thumb: record it for the answer at this position."""
+    rating = st.session_state[key]  # 1 = thumbs up, 0 = thumbs down, None = the thumb was clicked off
+    if rating is None:
+        return
+    reached_langsmith = send_feedback(
+        st.session_state.messages[index]["run_id"], thumbs_up=rating == 1, thread_id=st.session_state.thread_id
+    )
+    st.toast("Thanks for the feedback!" + (" It was added to the trace." if reached_langsmith else ""))
+
+
+def render_feedback(index: int, message: dict) -> None:
+    """Thumbs up / down under an answer. The key has the conversation id, so a new chat starts clean."""
+    if not message.get("run_id"):
+        return
+    key = f"feedback-{st.session_state.thread_id}-{index}"
+    st.feedback("thumbs", key=key, on_change=save_feedback, args=(index, key))
+
+
 def render_history() -> None:
     """Draw the earlier messages of this conversation."""
-    for message in st.session_state.messages:
+    for index, message in enumerate(st.session_state.messages):
         avatar = "🧑" if message["role"] == "user" else "🤖"
         with st.chat_message(message["role"], avatar=avatar):
             if message.get("is_error"):
@@ -209,9 +241,11 @@ def render_history() -> None:
             else:
                 st.markdown(message["content"])
             render_how_it_answered(message.get("steps", []), message.get("reasoning", ""))
+            render_sources(message.get("sources", []))
             if message.get("seconds") is not None:
                 meta = format_meta(message["seconds"], message.get("usage", {}))
                 st.markdown(f'<div class="answer-meta">{meta}</div>', unsafe_allow_html=True)
+            render_feedback(index, message)
 
 
 def answer_question(agent, question: str) -> None:
@@ -224,11 +258,11 @@ def answer_question(agent, question: str) -> None:
         started = time.perf_counter()
         status = st.status("Working on it...", expanded=True)  # the progress lines appear inside this box
         reasoning_box = status.empty()  # the reasoning summary grows here
-        steps, reasoning, usage = [], "", {}
+        steps, sources, reasoning, usage, run_id = [], [], "", {}, ""
 
         def answer_pieces():
             """Send progress and reasoning to the status box; hand the answer text to st.write_stream."""
-            nonlocal reasoning, usage
+            nonlocal reasoning, usage, run_id
             for event in stream_answer(agent, question, st.session_state.thread_id):
                 if event.kind == "progress":
                     steps.append(event.text)
@@ -236,8 +270,10 @@ def answer_question(agent, question: str) -> None:
                 elif event.kind == "reasoning":
                     reasoning += event.text
                     reasoning_box.markdown(reasoning)
+                elif event.kind == "sources":
+                    sources.extend(item for item in event.sources if item not in sources)  # one search can repeat another
                 elif event.kind == "usage":
-                    usage = event.usage
+                    usage, run_id = event.usage, event.run_id
                 else:
                     yield event.text
 
@@ -253,7 +289,9 @@ def answer_question(agent, question: str) -> None:
                     "seconds": seconds,
                     "steps": steps,
                     "reasoning": reasoning,
+                    "sources": sources,
                     "usage": usage,
+                    "run_id": run_id,
                 }
             )
             st.session_state.seconds.append(seconds)

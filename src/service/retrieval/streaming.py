@@ -4,15 +4,18 @@
 
 Same agent and same memory as ask() in retrieval_pipeline.py. Only the way the answer comes back
 is different: instead of waiting for the whole answer, the chat screens (the Streamlit app and
-the terminal chat) show each event as it arrives. There are four kinds:
+the terminal chat) show each event as it arrives. There are five kinds:
 
     progress   a step the agent is on, for example "Searching the policy documents..."
     reasoning  a piece of the model's reasoning summary (only when reasoning.enabled in settings.yaml)
     token      a piece of the answer text
-    usage      once, at the end: the tokens the whole question used (reasoning tokens included)
+    sources    the policy passages the search tool used (file name, text, match score)
+    usage      once, at the end: the tokens the whole question used (reasoning tokens included),
+               and the run_id of the question, which feedback is attached to
 """
 
 import logging
+import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 
@@ -25,9 +28,11 @@ logger = logging.getLogger(__name__)
 class StreamEvent:
     """One piece of a streamed answer."""
 
-    kind: str  # "progress", "reasoning", "token" or "usage"
+    kind: str  # "progress", "reasoning", "token", "sources" or "usage"
     text: str = ""
     usage: dict = field(default_factory=dict)  # filled only when kind is "usage"
+    sources: list[dict] = field(default_factory=list)  # filled only when kind is "sources"
+    run_id: str = ""  # filled only when kind is "usage"
 
 
 def add_usage(total: dict, usage_metadata: dict) -> None:
@@ -58,15 +63,19 @@ def stream_answer(agent, question: str, thread_id: str = "default-session") -> I
         raise InvalidInputError("the question must not be empty")
 
     tokens_used = {"input_tokens": 0, "output_tokens": 0, "reasoning_tokens": 0}
+    run_id = str(uuid.uuid4())  # names this question's trace in LangSmith, so feedback can find it
     try:
         for chunk in agent.stream(
             {"messages": [{"role": "user", "content": question}]},
-            config={"configurable": {"thread_id": thread_id}},
+            config={"configurable": {"thread_id": thread_id}, "run_id": run_id},
             stream_mode=["messages", "updates", "custom"],
             version="v2",
         ):
-            if chunk["type"] == "custom":  # progress sent by the search tool
-                yield StreamEvent("progress", text=str(chunk["data"]))
+            if chunk["type"] == "custom":  # sent by the search tool: a progress line or the passages it used
+                if isinstance(chunk["data"], dict):
+                    yield StreamEvent("sources", sources=chunk["data"]["sources"])
+                else:
+                    yield StreamEvent("progress", text=str(chunk["data"]))
 
             elif chunk["type"] == "updates":  # one finished agent step
                 yield from read_step(chunk["data"])
@@ -87,4 +96,4 @@ def stream_answer(agent, question: str, thread_id: str = "default-session") -> I
         raise AgentError("the agent could not answer the question") from error
 
     logger.info("Streamed an answer", extra={"event": "answer_streamed", "thread_id": thread_id, **tokens_used})
-    yield StreamEvent("usage", usage=tokens_used)
+    yield StreamEvent("usage", usage=tokens_used, run_id=run_id)
