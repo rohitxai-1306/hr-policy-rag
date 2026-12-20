@@ -16,6 +16,12 @@ reasoning:
   effort: low        # low | medium | high
   summary: auto      # auto | concise | detailed
 
+# --- Chat model routing (primary: the Azure deployment above; fallback: OpenRouter) ---
+llm:
+  fallback_model: anthropic/claude-haiku-5.5   # OpenRouter model id, used when the Azure model keeps failing
+  retries: 2                                   # how often a failed model call is tried again
+  timeout_seconds: 60                          # how long to wait for one model reply
+
 # --- Reranker (served by OpenRouter) ---
 rerank:
   model: cohere/rerank-4-pro
@@ -39,6 +45,41 @@ chunking:
 retrieval:
   top_k: 5
   rerank_candidate_k: 12
+
+# --- Scope: the only policy categories the search may ever return ---
+# These are the exact "Policy Category:" lines in the policy files (data/*.txt).
+scope:
+  categories:
+    - Leave
+    - Work From Home
+    - Probation
+    - Notice Period
+    - Reimbursement
+    - Code of Conduct
+    - Holidays
+    - Maternity Paternity
+    - Travel Expense
+    - Exit Process
+  relevance_threshold: 0.35   # below this rerank score the search reports "not found" (calibrate with the evals)
+
+# --- Guardrails (Azure AI Content Safety) ---
+guardrails:
+  provider: none                   # none | azure_content_safety (switch on once CONTENT_SAFETY_ENDPOINT is in .env)
+  fail_open_input: false           # screening service down: false = block the question (never send it unscreened)
+  fail_open_output: true           # screening service down: true = still show an answer the model already wrote
+  history_turns: 6                 # recent user turns screened with the question (0 = only the question)
+  harm_severity_block_at: 4        # block hate / sexual / violence / self-harm at this severity or higher (0, 2, 4, 6)
+
+# --- Semantic cache (answers to near-identical questions) ---
+semantic_cache:
+  threshold: 0.93      # cosine similarity at or above this counts as the same question (calibrate with the evals)
+  max_entries: 500     # the oldest entry is dropped past this
+  ttl_seconds: 3600    # an entry older than this is ignored (0 = never expires)
+
+# --- Evaluation ---
+evals:
+  judge_model: anthropic/claude-sonnet-5.5   # OpenRouter model id; a different provider than the app model
+  dataset_name: hr-policy-eval               # LangSmith dataset
 
 # --- Logging ---
 logging:

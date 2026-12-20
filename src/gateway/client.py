@@ -21,11 +21,6 @@ from src.utils.exceptions import LLMError
 
 logger = logging.getLogger(__name__)
 
-# Seconds to wait for one model reply, and how many times the library retries a failed call
-# (network errors, rate limits and server errors; wrong keys are not retried).
-LLM_TIMEOUT_SECONDS = 60
-LLM_MAX_RETRIES = 2
-
 # Replies are remembered in memory: the exact same conversation sent again is answered without
 # calling Azure. The cache is shared by every model made here and is empty after a restart.
 LLM_CACHE = InMemoryCache()
@@ -57,8 +52,8 @@ def get_llm() -> AzureChatOpenAI:
             azure_endpoint=settings.AZURE_OPENAI_ENDPOINT,
             api_key=settings.AZURE_OPENAI_API_KEY,
             azure_deployment=settings.AZURE_OPENAI_CHAT_DEPLOYMENT,
-            timeout=LLM_TIMEOUT_SECONDS,
-            max_retries=LLM_MAX_RETRIES,
+            timeout=settings.LLM_TIMEOUT_SECONDS,  # seconds to wait for one reply
+            max_retries=settings.LLM_MAX_RETRIES,  # network errors, rate limits and server errors; wrong keys are not retried
             cache=LLM_CACHE,
             **get_api_options(),
         )

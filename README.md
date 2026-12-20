@@ -149,6 +149,13 @@ Streamlit app and the terminal chat each draw those events their own way.
 | `reasoning.enabled` | `true` | Shows the reasoning summary. Switches the model to the Azure Responses API. Set `false` for the normal chat API |
 | `reasoning.effort` | `low` | How hard the model thinks: low, medium or high |
 | `langsmith.tracing` | `true` | Sends traces (and thumbs feedback) to LangSmith when `LANGSMITH_API_KEY` is set |
+| `llm.fallback_model` | `anthropic/claude-haiku-5.5` | OpenRouter model for the fallback when the Azure model keeps failing *(config only for now)* |
+| `llm.retries` / `llm.timeout_seconds` | 2 / 60 | Retries and wait time for one model call |
+| `scope.categories` / `scope.relevance_threshold` | 10 HR categories / 0.35 | Categories the search may return, and the rerank score below which it says "not found" *(config only for now)* |
+| `guardrails.provider` | `none` | `azure_content_safety` switches on the input and output guardrails; needs `CONTENT_SAFETY_ENDPOINT` in `.env` *(config only for now)* |
+| `guardrails.fail_open_input` / `fail_open_output` | `false` / `true` | What happens when the screening service itself fails *(config only for now)* |
+| `semantic_cache.*` | 0.93 / 500 / 3600 s | Similarity threshold, size and lifetime of the semantic cache *(config only for now)* |
+| `evals.judge_model` | `anthropic/claude-sonnet-5.5` | Model that grades answers in the evaluations *(config only for now)* |
 
 ## 📝 Notes
 
