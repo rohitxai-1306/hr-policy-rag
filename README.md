@@ -13,18 +13,24 @@ The assistant only answers from the policy documents you give it, and shows the 
 - 💬 Remembers the conversation, so follow-up questions work
 
 **Chat screen**
-- ⚡ Streams the answer as it is written
-- 🔄 Shows live progress ("Searching the policy documents...", "Found 12 passages...")
-- 💭 Shows a short summary of the model's reasoning (optional, see Settings)
-- 📊 Shows how many tokens each answer used, reasoning tokens included
+- 💭 A **Thinking** toggle like Claude and ChatGPT: steps for the model's reasoning summary and the search, then it closes as "Thought for 12 seconds"
+- ⚡ The answer is typed out as it is written
 - 📄 **Sources** box under each answer: the policy file, the passage and its match score
+- 🏷️ Labels: **From cache** for a saved answer, **Blocked by safety check** for a blocked one
+- 📊 Time and token counts per answer, reasoning tokens included
 - 👍 / 👎 **Feedback** under each answer, logged and attached to the LangSmith trace
+- 🗂️ **Sidebar**: new chat and recent chats (each with its own memory), download or delete a chat, this session's numbers,
+  the safeguards in use, the models behind the answers, and settings (reasoning summary, debug mode, clear saved answers)
+- 🌗 Light and dark theme
 
 **Safeguards**
+- 🎯 **Scope:** only the HR policy categories are searched, and a weak match is reported as "not found" instead of guessed
+- 🛡️ **Azure AI Content Safety** checks every question (prompt attacks, also across your last questions, and harmful content) and every answer.
+  A blocked question is forgotten; a blocked answer is swapped for a warning
+- ⚡ **Semantic cache:** a repeated first question gets the saved answer, with its sources, and skips the search and the model
+- 🔁 **LiteLLM gateway:** retries, then a backup model (OpenRouter Claude Haiku) if the Azure model keeps failing
 - Emails and card numbers you type are hidden from the model
-- Failed model and search calls are retried; model calls and searches per question are capped
-- A refusal from the model is handled, not shown as an answer
-- Repeated identical questions are answered from a cache
+- Model calls and searches per question are capped, and a refusal from the model is handled, not shown as an answer
 
 ## 🗺️ How it works
 
@@ -38,11 +44,15 @@ flowchart LR
         E --> Q[("Qdrant<br/>vector store")]
     end
     subgraph B2["2. Question answering"]
-        U["Employee question"] --> AG["LangChain agent<br/>gpt-5-mini"]
+        U["Employee question"] --> G1["Safety check<br/>Azure Content Safety"]
+        G1 --> CA{"Saved answer?<br/>semantic cache"}
+        CA -->|"yes"| UI["Chat screen<br/>thinking steps, answer, sources,<br/>labels, token counts"]
+        CA -->|"no"| AG["LangChain agent<br/>gpt-5-mini via LiteLLM<br/>(backup: Claude Haiku)"]
         AG -->|"calls search tool"| S["Hybrid search<br/>top 12 chunks"]
         S --> R["Rerank<br/>keep best 5"]
         R --> AG
-        AG -->|"streams events"| UI["Chat screen<br/>answer, progress, reasoning,<br/>sources, token counts"]
+        AG --> G2["Safety check<br/>on the answer"]
+        G2 -->|"streams events"| UI
     end
     Q -.-> S
     UI -->|"thumbs up / down"| LS["App log and<br/>LangSmith trace"]
@@ -55,19 +65,25 @@ sequenceDiagram
     actor User as Employee
     participant App as Streamlit / CLI
     participant Agent as HR agent
-    participant Search as Qdrant hybrid search
-    participant Rerank as Reranker
+    participant Safety as Azure Content Safety
+    participant Cache as Semantic cache
+    participant Search as Qdrant + reranker
     User->>App: How many leave days do I get?
-    App->>Agent: question + conversation id
-    Agent-->>App: progress: Looking up leave days
-    Agent->>Search: search policies
-    Search-->>Agent: 12 candidate chunks
-    Agent->>Rerank: score the 12 chunks
-    Rerank-->>Agent: best 5
+    App->>Agent: question + chat id
+    Agent->>Safety: check the question and your last questions
+    Safety-->>Agent: allowed
+    Agent->>Cache: any saved answer for this question?
+    Cache-->>Agent: no
+    Agent-->>App: thinking steps: Looking up leave days
+    Agent->>Search: search the policies, keep the best 5
+    Search-->>Agent: 5 passages
     Agent-->>App: sources: the 5 passages
-    Agent-->>App: reasoning summary, then the checked answer
+    Agent-->>App: reasoning summary, then the answer text as it is written
+    Agent->>Safety: check the answer
+    Safety-->>Agent: allowed (if blocked, the app swaps the text for a warning)
+    Agent->>Cache: save the answer and its sources
     Agent-->>App: token counts
-    App-->>User: streamed answer, sources, thumbs up / down
+    App-->>User: answer, sources, thumbs up / down
     User->>App: thumbs up
     App->>App: log it and attach it to the LangSmith trace
 ```
@@ -80,10 +96,12 @@ sequenceDiagram
 | Embeddings | Azure OpenAI `text-embedding-3-small` |
 | Vector store | Qdrant Cloud (hybrid search) |
 | Reranker | Cohere `rerank-4-pro` via OpenRouter |
-| Agent | LangChain + LangGraph |
+| Agent | LangChain (agent middleware) + LangGraph |
+| Model gateway | LiteLLM router: Azure OpenAI first, OpenRouter Claude Haiku as backup |
+| Safety | Azure AI Content Safety (Prompt Shields and harm categories) |
 | File storage | Azure Blob Storage |
 | Tracing and feedback | LangSmith |
-| UI | Streamlit, terminal chat, LangGraph Studio |
+| UI | Streamlit (chat, sidebar, light and dark theme), terminal chat, LangGraph Studio |
 
 ## 🚀 Quick start
 
@@ -120,15 +138,15 @@ langgraph dev                         # LangGraph Studio
 
 ```
 src/
-├── agent/hr_assistant/   the agent: prompts, search tool, middleware
+├── agent/hr_assistant/   the agent: prompts, search tool, guardrail and cache middleware
 ├── ingestion/            load, parse, chunk, embed
 ├── service/retrieval/    Qdrant search, reranker, pipeline, streaming
 ├── core/                 settings (config.py + settings.yaml)
-├── gateway/              model client
+├── gateway/              LiteLLM model client and Azure Content Safety guardrails
 ├── cli/                  ingest and chat commands
 ├── utils/                logging, tracing, feedback, errors
 ├── app.py                Streamlit chat page
-├── ui/                   Streamlit sidebar, messages and chat state
+├── ui/                   Streamlit sidebar, live answer, messages and chat state
 └── studio.py             LangGraph Studio graph
 data/                     sample HR policies (+ unrelated "noise" files)
 docs/commands/            Azure setup commands
@@ -157,12 +175,18 @@ Streamlit app and the terminal chat each draw those events their own way.
 | `guardrails.provider` | `azure_content_safety` | `none` turns the guardrails off; otherwise needs `CONTENT_SAFETY_ENDPOINT` in `.env` |
 | `guardrails.api_version` | `2024-09-01` | Content Safety API version. The beta SDK's default is rejected by the service, so it is pinned |
 | `guardrails.fail_open_input` / `fail_open_output` | `false` / `true` | What happens when the screening service itself fails |
-| `semantic_cache.*` | 0.93 / 500 / 3600 s | Similarity threshold, size and lifetime of the semantic cache (only first questions are cached) |
+| `guardrails.history_turns` | 5 | How many earlier questions are checked together with the new one (0 to 5) |
+| `guardrails.harm_severity_block_at` | 4 | Harmful content at this level or higher is blocked (2 low, 4 medium, 6 high) |
+| `semantic_cache.threshold` / `max_entries` / `ttl_seconds` | 0.93 / 500 / 3600 | Similarity needed for a hit, how many answers are kept, and how long (only first questions are cached) |
 | `evals.judge_model` | `anthropic/claude-sonnet-5.5` | Model that grades answers in the evaluations *(config only for now)* |
 
 ## 📝 Notes
 
 - Feedback is always written to `logs/app.log`. It reaches LangSmith only when tracing is on.
 - The token counts include reasoning tokens. Azure reports that number per call, so it can vary from run to run.
+- The semantic cache lives in memory, per running app, so a restart empties it. After the policy documents change, use
+  **Settings > Clear saved answers** in the sidebar, or old answers can be shown for up to an hour.
+- The answer text is shown before the output safety check has finished. If the check blocks it, the text is swapped for a warning.
+- The theme is in `.streamlit/config.toml`; Streamlit's own Settings menu switches between light and dark.
 - The sample documents in `data/` are fictional.
 - The `data/noise/` files are unrelated company documents, used to show that retrieval ignores off-topic content.
