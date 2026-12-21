@@ -8,7 +8,7 @@ the terminal chat) show each event as it arrives. There are five kinds:
 
     progress   a step the agent is on, for example "Searching the policy documents..."
     reasoning  a piece of the model's reasoning summary (only when reasoning.enabled in settings.yaml)
-    token      a piece of the answer text
+    token      the answer text, in one piece, after the answer has passed the safety check
     sources    the policy passages the search tool used (file name, text, match score)
     usage      once, at the end: the tokens the whole question used (reasoning tokens included),
                and the run_id of the question, which feedback is attached to
@@ -58,17 +58,22 @@ def stream_answer(agent, question: str, thread_id: str = "default-session") -> I
 
     The same thread_id remembers earlier turns, like ask(). Raises InvalidInputError for an empty
     question and AgentError if the agent fails (possibly part-way through the stream).
+
+    The safety check runs after the model has written the answer, so the answer text is not streamed
+    piece by piece. It is held back and sent once, as the last text of the agent's final state (the
+    checked answer, or the refusal). Progress, reasoning and sources still stream live.
     """
     if not question.strip():
         raise InvalidInputError("the question must not be empty")
 
     tokens_used = {"input_tokens": 0, "output_tokens": 0, "reasoning_tokens": 0}
     run_id = str(uuid.uuid4())  # names this question's trace in LangSmith, so feedback can find it
+    final_state = {}  # the agent's state after the last step: its last message is the checked answer
     try:
         for chunk in agent.stream(
             {"messages": [{"role": "user", "content": question}]},
             config={"configurable": {"thread_id": thread_id}, "run_id": run_id},
-            stream_mode=["messages", "updates", "custom"],
+            stream_mode=["messages", "updates", "custom", "values"],
             version="v2",
         ):
             if chunk["type"] == "custom":  # sent by the search tool: a progress line or the passages it used
@@ -80,6 +85,9 @@ def stream_answer(agent, question: str, thread_id: str = "default-session") -> I
             elif chunk["type"] == "updates":  # one finished agent step
                 yield from read_step(chunk["data"])
 
+            elif chunk["type"] == "values":  # the whole state; the last one holds the final answer
+                final_state = chunk["data"]
+
             elif chunk["type"] == "messages":  # a piece of a model reply
                 piece, metadata = chunk["data"]
                 if metadata.get("langgraph_node") != "model":  # tool results also arrive here
@@ -87,13 +95,12 @@ def stream_answer(agent, question: str, thread_id: str = "default-session") -> I
                 if piece.usage_metadata:
                     add_usage(tokens_used, piece.usage_metadata)
                 for block in piece.content_blocks:
-                    if block["type"] == "text" and block["text"]:
-                        yield StreamEvent("token", text=block["text"])
-                    elif block["type"] == "reasoning" and block.get("reasoning"):
+                    if block["type"] == "reasoning" and block.get("reasoning"):  # answer text waits for the safety check
                         yield StreamEvent("reasoning", text=block["reasoning"])
     except Exception as error:  # the agent, its middleware and the model raise many kinds of errors
         logger.error("The agent could not stream an answer", extra={"event": "stream_failed", "thread_id": thread_id})
         raise AgentError("the agent could not answer the question") from error
 
+    yield StreamEvent("token", text=final_state["messages"][-1].text)
     logger.info("Streamed an answer", extra={"event": "answer_streamed", "thread_id": thread_id, **tokens_used})
     yield StreamEvent("usage", usage=tokens_used, run_id=run_id)

@@ -16,6 +16,7 @@ from langchain.agents.middleware import (
 )
 from langchain_core.language_models import BaseChatModel
 
+from src.agent.hr_assistant.guardrail_middleware import screen_answer, screen_question
 from src.agent.hr_assistant.prompts import SYSTEM_PROMPT
 from src.utils.exceptions import AgentError, AppError
 from src.utils.tracing import configure_tracing
@@ -65,6 +66,9 @@ def create_hr_agent(llm: BaseChatModel, tools: list, checkpointer=None, debug: b
             debug=debug,
             # The first one is the outermost.
             middleware=[
+                # Safety checks (Azure Content Safety): the question before the agent runs, the answer after.
+                screen_question,
+                screen_answer,
                 # A refusal from the model is raised as an error, not shown as an answer.
                 ModelRefusalMiddleware(),
                 # Emails and card numbers typed by the user are hidden from the model.

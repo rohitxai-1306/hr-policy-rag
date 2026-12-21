@@ -19,7 +19,7 @@ question -> ask() -> agent (system prompt + memory + safety middleware)
 ```
 src/
 ├── gateway/
-│   └── client.py                 -> references/gateway-client.md      (get_llm(): the one chat model)
+│   └── client.py                 -> references/gateway-client.md      (llm: the one chat model, via a LiteLLM router)
 ├── agent/
 │   └── <name>/                   (one folder per agent, for example assistant)
 │       ├── agent.py              -> references/agent.md               (create_agent + middleware)
@@ -39,8 +39,8 @@ Every folder has an empty `__init__.py`. Folders are singular nouns by role. The
 
 ## Build order
 
-1. `utils/exceptions.py`, `logging.py`, `tracing.py` and `core/config.py` + `settings.yaml` (other skills). Add the query-side errors: `LLMError`, `RerankError`, `AgentError`.
-2. `gateway/client.py` - `get_llm()`.
+1. `utils/exceptions.py`, `logging.py`, `tracing.py` and `core/config.py` + `settings.yaml` (other skills). Add the query-side errors: `RerankError`, `AgentError` (the gateway client raises the library's own error, so no `LLMError`).
+2. `gateway/client.py` - `model_list`, `router`, `llm`.
 3. `retrieval/reranker/reranking.py` - `rerank(query, candidates, top_n)`.
 4. `retrieval/vector_store/<store>_service.py` - already exists from ingestion; the query side uses `load_vector_store` and `get_retriever`.
 5. `agent/<name>/prompts.py`, `tools.py`, `agent.py`.
@@ -57,7 +57,7 @@ Read the reference file for each step; copy it and change only the swap points (
 - **Middleware is written inline, in a fixed order,** each item with a one-line comment: refusal, PII, model retry, model-call limit, tool-error handler, tool retry, tool-call limit. The order matters (the error handler must be outside the tool retry).
 - **Build the agent once, pass it to `ask`.** A missing collection stops the program at start-up; a new `thread_id` is a new conversation; memory is an in-memory checkpointer (use a database-backed one if conversations must survive a restart).
 - **The query side never ingests.** An empty collection is an error with a clear message, not a trigger for ingestion.
-- **One place for the model** (`get_llm()`): provider, timeout, retries, reply cache. No temperature for reasoning-model families.
+- **One place for the model** (`llm` from the gateway): provider, timeout, retries, backup model, reply cache. No temperature for reasoning-model families.
 - **Safe failures.** The tool's failure becomes a plain message to the model, not a crash and not a stack trace. Real bugs (not `AppError`) still raise.
 - **Privacy.** Never log the question, the answer or chunk text, only counts and ids. Tracing uploads all of them: turn it off (`settings.TRACING_ENABLED = False` before the first model call) in tests that use real questions.
 

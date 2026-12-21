@@ -6,7 +6,7 @@
 
 | Parameter | Value | Why |
 |---|---|---|
-| `model` | the `llm` argument | from `get_llm()` in the gateway |
+| `model` | the `llm` argument | `llm` from the gateway |
 | `tools` | the `tools` argument | the search tool |
 | `system_prompt` | `SYSTEM_PROMPT` | from `prompts.py` |
 | `checkpointer` | the argument (`InMemorySaver()` or `None`) | short-term memory: same `thread_id` remembers earlier turns, a new `thread_id` starts clean |
@@ -18,6 +18,7 @@ Parameters deliberately not used: `store` (long-term memory), `response_format` 
 
 ## The middleware list, in order (the first is the outermost)
 
+0. **Safety guardrails (optional, outermost):** two plain functions from `guardrail_middleware.py`, `@before_agent(can_jump_to=["end"])` to block a question (return a refusal plus `"jump_to": "end"`, and a `RemoveMessage` so the blocked question is forgotten) and `@after_agent` to replace a blocked answer (return a message with the same id). They read the conversation from `state["messages"]`, so no separate memory helper is needed, and they guard every entry point (chat screens, CLI, Studio). Because the answer is checked after the model has written it, a streaming screen cannot show answer text live: stream progress and reasoning, then show the final message once.
 1. `ModelRefusalMiddleware()` - a refusal from the model is raised as `ModelRefusalError`, not shown as an answer. It is not an `AppError`, so the caller must catch it if it wants a friendly message.
 2. `PIIMiddleware("email", strategy="redact")` and `PIIMiddleware("credit_card", strategy="redact")` - those values in the user's message are replaced with `[REDACTED_...]` before the model sees them.
 3. `ModelRetryMiddleware(max_retries, initial_delay, max_delay)` - retries a failed model call with growing waits.

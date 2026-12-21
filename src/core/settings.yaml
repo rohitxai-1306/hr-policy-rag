@@ -64,11 +64,12 @@ scope:
 
 # --- Guardrails (Azure AI Content Safety) ---
 guardrails:
-  provider: none                   # none | azure_content_safety (switch on once CONTENT_SAFETY_ENDPOINT is in .env)
-  fail_open_input: false           # screening service down: false = block the question (never send it unscreened)
-  fail_open_output: true           # screening service down: true = still show an answer the model already wrote
-  history_turns: 6                 # recent user turns screened with the question (0 = only the question)
-  harm_severity_block_at: 4        # block hate / sexual / violence / self-harm at this severity or higher (0, 2, 4, 6)
+  provider: azure_content_safety   # which safety checker to use: azure_content_safety, or none to switch it off
+  api_version: "2024-09-01"        # Azure API version; keep this value, a newer one is rejected
+  fail_open_input: false           # if Azure is down: false = block the question, true = let it through
+  fail_open_output: true           # if Azure is down: true = show the answer anyway, false = hide it
+  history_turns: 5                 # how many earlier questions are checked with the new one (0 to 5)
+  harm_severity_block_at: 4        # block harmful content at this level or higher (0 = safe, 2 = low, 4 = medium, 6 = high)
 
 # --- Semantic cache (answers to near-identical questions) ---
 semantic_cache:

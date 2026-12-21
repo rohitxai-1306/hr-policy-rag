@@ -85,6 +85,7 @@ class Settings:
     CONTENT_SAFETY_ENDPOINT = os.getenv("CONTENT_SAFETY_ENDPOINT")
     CONTENT_SAFETY_KEY = os.getenv("CONTENT_SAFETY_KEY")  # optional: without it the app signs in with its Azure identity
     GUARDRAIL_PROVIDER = yaml_config["guardrails"]["provider"]
+    CONTENT_SAFETY_API_VERSION = yaml_config["guardrails"]["api_version"]
     GUARDRAIL_FAIL_OPEN_INPUT = yaml_config["guardrails"]["fail_open_input"]
     GUARDRAIL_FAIL_OPEN_OUTPUT = yaml_config["guardrails"]["fail_open_output"]
     GUARDRAIL_HISTORY_TURNS = yaml_config["guardrails"]["history_turns"]

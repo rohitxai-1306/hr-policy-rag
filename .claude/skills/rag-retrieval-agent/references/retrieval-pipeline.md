@@ -27,9 +27,9 @@ import logging
 from langgraph.checkpoint.memory import InMemorySaver
 
 from src.agent.assistant.agent import create_assistant_agent
-from src.agent.assistant.tools import create_search_tool
+from src.agent.assistant.tools import create_guarded_search_tool
 from src.core.config import settings
-from src.gateway.client import get_llm
+from src.gateway.client import llm
 from src.service.retrieval.vector_store.qdrant_service import load_vector_store
 from src.utils.exceptions import AgentError, InvalidInputError
 
@@ -44,11 +44,11 @@ def build_agent(use_memory: bool = True, debug: bool = False):
     Raises VectorStoreError if the collection is missing or empty (run ingestion once).
     """
     vector_store = load_vector_store(settings.QDRANT_COLLECTION_NAME)  # 1 connect to the documents
-    tools = [create_search_tool(vector_store)]  # 2 the search tool
+    tools = [create_guarded_search_tool(vector_store)]  # 2 the search tool
     checkpointer = InMemorySaver() if use_memory else None  # 3 the memory
 
     return create_assistant_agent(  # 4 model + tools + memory
-        llm=get_llm(),
+        llm=llm,
         tools=tools,
         checkpointer=checkpointer,
         debug=debug,
