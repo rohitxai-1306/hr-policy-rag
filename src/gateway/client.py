@@ -9,13 +9,18 @@ reasoning summary. No temperature is set on purpose: the gpt-5 family only accep
 """
 
 import logging
+import os
 
-import litellm
-from langchain_core.caches import InMemoryCache
-from langchain_litellm import ChatLiteLLMRouter
-from litellm import Router
+# Use LiteLLM's built-in price list. Without this it downloads one from GitHub at start-up, which
+# can take 20 seconds when GitHub is slow, and we do not use prices. Must be set before litellm is imported.
+os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
 
-from src.core.config import settings
+import litellm  # noqa: E402
+from langchain_core.caches import InMemoryCache  # noqa: E402
+from langchain_litellm import ChatLiteLLMRouter  # noqa: E402
+from litellm import Router  # noqa: E402
+
+from src.core.config import settings  # noqa: E402
 
 litellm.suppress_debug_info = True  # no "Give Feedback / Get Help" banners in the terminal
 for name in ("LiteLLM", "LiteLLM Router", "LiteLLM Proxy"):

@@ -182,10 +182,12 @@ def render_welcome() -> None:
             st.rerun()
 
 
-def format_meta(seconds: float, usage: dict) -> str:
+def format_meta(seconds: float, usage: dict, from_cache: bool = False) -> str:
     """The small line under an answer: how long it took and how many tokens it used."""
     meta = f"answered in {seconds:.1f}s"
-    if usage:
+    if from_cache:
+        meta += " &middot; ⚡ from the cache (no search, no model call)"
+    elif usage:
         meta += (
             f" &middot; {usage['input_tokens']:,} tokens in, {usage['output_tokens']:,} out"
             f" ({usage['reasoning_tokens']:,} reasoning)"
@@ -249,7 +251,7 @@ def render_history() -> None:
             render_how_it_answered(message.get("steps", []), message.get("reasoning", ""))
             render_sources(message.get("sources", []))
             if message.get("seconds") is not None:
-                meta = format_meta(message["seconds"], message.get("usage", {}))
+                meta = format_meta(message["seconds"], message.get("usage", {}), message.get("from_cache", False))
                 st.markdown(f'<div class="answer-meta">{meta}</div>', unsafe_allow_html=True)
             render_feedback(index, message)
 
@@ -266,6 +268,7 @@ def answer_question(agent, question: str) -> None:
         reasoning_box = status.empty()  # the reasoning summary grows here
         answer_box = st.empty()  # the answer grows here
         steps, sources, reasoning, answer, usage, run_id = [], [], "", "", {}, ""
+        from_cache = False
 
         try:
             for event in stream_answer(agent, question, st.session_state.thread_id):
@@ -280,6 +283,8 @@ def answer_question(agent, question: str) -> None:
                 elif event.kind == "token":
                     answer += event.text
                     answer_box.markdown(answer)
+                elif event.kind == "cached":
+                    from_cache = True
                 elif event.kind == "replace":  # the safety check blocked the answer: swap the text
                     answer = event.text
                 else:
@@ -291,17 +296,19 @@ def answer_question(agent, question: str) -> None:
                 st.session_state.notice = answer  # shown once after the page redraws
                 return
             blocked = answer == OUTPUT_BLOCKED_MESSAGE
-            status.update(label="Blocked" if blocked else "Done", state="error" if blocked else "complete", expanded=False)
+            label = "Blocked" if blocked else "Answered from the cache" if from_cache else "Done"
+            status.update(label=label, state="error" if blocked else "complete", expanded=False)
             if blocked:
                 answer_box.warning(answer)
             else:
                 answer_box.markdown(answer)
-            st.markdown(f'<div class="answer-meta">{format_meta(seconds, usage)}</div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="answer-meta">{format_meta(seconds, usage, from_cache)}</div>', unsafe_allow_html=True)
             st.session_state.messages.append(
                 {
                     "role": "assistant",
                     "content": answer,
                     "is_blocked": blocked,
+                    "from_cache": from_cache,
                     "seconds": seconds,
                     "steps": steps,
                     "reasoning": reasoning,

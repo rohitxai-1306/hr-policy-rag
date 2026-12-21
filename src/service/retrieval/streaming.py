@@ -4,11 +4,12 @@
 
 Same agent and same memory as ask() in retrieval_pipeline.py. Only the way the answer comes back
 is different: instead of waiting for the whole answer, the chat screens (the Streamlit app and
-the terminal chat) show each event as it arrives. There are six kinds:
+the terminal chat) show each event as it arrives. There are seven kinds:
 
     progress   a step the agent is on, for example "Searching the policy documents..."
     reasoning  a piece of the model's reasoning summary (only when reasoning.enabled in settings.yaml)
     token      a piece of the answer text, as the model writes it
+    cached     sent only when the answer came from the semantic cache (no search, no model call)
     replace    sent only if the safety check changed the answer: the text that must be shown instead
     sources    the policy passages the search tool used (file name, text, match score)
     usage      once, at the end: the tokens the whole question used (reasoning tokens included),
@@ -29,7 +30,7 @@ logger = logging.getLogger(__name__)
 class StreamEvent:
     """One piece of a streamed answer."""
 
-    kind: str  # "progress", "reasoning", "token", "replace", "sources" or "usage"
+    kind: str  # "progress", "reasoning", "token", "cached", "replace", "sources" or "usage"
     text: str = ""
     usage: dict = field(default_factory=dict)  # filled only when kind is "usage"
     sources: list[dict] = field(default_factory=list)  # filled only when kind is "sources"
@@ -106,7 +107,10 @@ def stream_answer(agent, question: str, thread_id: str = "default-session") -> I
         logger.error("The agent could not stream an answer", extra={"event": "stream_failed", "thread_id": thread_id})
         raise AgentError("the agent could not answer the question") from error
 
-    checked_answer = final_state["messages"][-1].text
+    final_message = final_state["messages"][-1]
+    checked_answer = final_message.text
+    if final_message.additional_kwargs.get("from_cache"):  # set by the cache middleware
+        yield StreamEvent("cached")
     if not shown:  # a cached answer or a blocked question: the model wrote nothing
         yield StreamEvent("token", text=checked_answer)
     elif checked_answer != shown:  # the safety check replaced the answer

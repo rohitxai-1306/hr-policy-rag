@@ -50,6 +50,8 @@ def print_answer(agent, question: str, thread_id: str, show_reasoning: bool) -> 
                 print("\nAssistant: ", end="")
                 answer_started = True
             print(event.text, end="", flush=True)
+        elif event.kind == "cached":
+            print("  - Found a saved answer (cache)", flush=True)
         elif event.kind == "replace":  # the safety check blocked the answer that was just shown
             print(f"\n\n  [blocked by the safety check] {event.text}", end="")
         elif event.kind == "usage":
