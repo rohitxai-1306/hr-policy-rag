@@ -6,7 +6,7 @@
     python -m src.cli.chat --reasoning    # also show the model's reasoning summary
 
 The answer is written as it is generated. Progress lines ("- Searching...") come first and the
-token counts last.
+token counts last. If the safety check blocks an answer after it was shown, a "[blocked ...]" line follows.
 
 Type a question and press Enter. Type /new for a fresh conversation, /exit (or Ctrl+C) to quit.
 The collection must already be filled: run python -m src.cli.ingest once first.
@@ -50,6 +50,10 @@ def print_answer(agent, question: str, thread_id: str, show_reasoning: bool) -> 
                 print("\nAssistant: ", end="")
                 answer_started = True
             print(event.text, end="", flush=True)
+        elif event.kind == "cached":
+            print("  - Found a saved answer (cache)", flush=True)
+        elif event.kind == "replace":  # the safety check blocked the answer that was just shown
+            print(f"\n\n  [blocked by the safety check] {event.text}", end="")
         elif event.kind == "usage":
             usage = event.usage
             print(

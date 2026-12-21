@@ -4,7 +4,6 @@
 
 | Failure | Error | Raised in |
 |---|---|---|
-| chat model could not be created | `LLMError` | gateway client `get_llm()` |
 | rerank service call failed or answered in an unexpected shape | `RerankError` | `rerank()` |
 | collection missing or empty; search failed | `VectorStoreError` | `load_vector_store()`, the search tool |
 | empty query or empty question | `InvalidInputError` | `rerank()`, `ask()` |
@@ -17,7 +16,6 @@ Add these classes to `utils/exceptions.py` (one-line docstring each). Messages a
 
 | Module | Events |
 |---|---|
-| gateway client | `llm_client_ready`, `llm_client_failed` |
 | reranker | `documents_reranked`, `rerank_skipped`, `rerank_query_empty`, `rerank_failed`, `rerank_response_invalid` |
 | search tool | `documents_searched`, `search_failed` |
 | agent | `agent_created`, `agent_create_failed`, `tool_failed` |

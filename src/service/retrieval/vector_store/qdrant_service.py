@@ -42,7 +42,8 @@ CATEGORY_FIELD = "metadata.policy_category"
 @lru_cache(maxsize=1)
 def get_qdrant_client() -> QdrantClient:
     """One client for the whole process. It holds a connection pool, so it is reused."""
-    return QdrantClient(url=settings.QDRANT_URL, api_key=settings.QDRANT_API_KEY)
+    # check_compatibility=False: Qdrant Cloud runs a newer server than this client; search still works.
+    return QdrantClient(url=settings.QDRANT_URL, api_key=settings.QDRANT_API_KEY, check_compatibility=False)
 
 
 def collection_exists(collection_name: str) -> bool:
@@ -84,6 +85,7 @@ def load_vector_store(
             retrieval_mode=RetrievalMode.HYBRID,  # use both
             url=settings.QDRANT_URL,
             api_key=settings.QDRANT_API_KEY,
+            check_compatibility=False,  # the server is newer than the client; search still works
         )
     except Exception as error:
         logger.error(
@@ -131,6 +133,7 @@ def build_vector_store(
             ids=[stable_chunk_id(chunk) for chunk in chunks],
             url=settings.QDRANT_URL,
             api_key=settings.QDRANT_API_KEY,
+            check_compatibility=False,  # the server is newer than the client; search still works
             collection_name=collection_name,
         )
 

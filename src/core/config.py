@@ -34,6 +34,11 @@ class Settings:
     REASONING_EFFORT = yaml_config["reasoning"]["effort"]
     REASONING_SUMMARY = yaml_config["reasoning"]["summary"]
 
+    # --- settings.yaml: chat model routing ---
+    LLM_FALLBACK_MODEL = yaml_config["llm"]["fallback_model"]
+    LLM_MAX_RETRIES = yaml_config["llm"]["retries"]
+    LLM_TIMEOUT_SECONDS = yaml_config["llm"]["timeout_seconds"]
+
     # --- Reranker (Cohere rerank 4 Pro through OpenRouter; the key and URL are in the OpenRouter block below) ---
     RERANK_MODEL = yaml_config["rerank"]["model"]
 
@@ -72,12 +77,38 @@ class Settings:
     CHUNK_SIZE = yaml_config["chunking"]["chunk_size"]
     CHUNK_OVERLAP = yaml_config["chunking"]["chunk_overlap"]
 
+    # --- settings.yaml: scope ---
+    HR_POLICY_CATEGORIES = yaml_config["scope"]["categories"]
+    RELEVANCE_THRESHOLD = yaml_config["scope"]["relevance_threshold"]
+
+    # --- Azure AI Content Safety (guardrails) ---
+    CONTENT_SAFETY_ENDPOINT = os.getenv("CONTENT_SAFETY_ENDPOINT")
+    CONTENT_SAFETY_KEY = os.getenv("CONTENT_SAFETY_KEY")  # optional: without it the app signs in with its Azure identity
+    GUARDRAIL_PROVIDER = yaml_config["guardrails"]["provider"]
+    CONTENT_SAFETY_API_VERSION = yaml_config["guardrails"]["api_version"]
+    GUARDRAIL_FAIL_OPEN_INPUT = yaml_config["guardrails"]["fail_open_input"]
+    GUARDRAIL_FAIL_OPEN_OUTPUT = yaml_config["guardrails"]["fail_open_output"]
+    GUARDRAIL_HISTORY_TURNS = yaml_config["guardrails"]["history_turns"]
+    GUARDRAIL_HARM_SEVERITY_BLOCK_AT = yaml_config["guardrails"]["harm_severity_block_at"]
+
+    # --- settings.yaml: semantic cache ---
+    SEMANTIC_CACHE_THRESHOLD = yaml_config["semantic_cache"]["threshold"]
+    SEMANTIC_CACHE_MAX_ENTRIES = yaml_config["semantic_cache"]["max_entries"]
+    SEMANTIC_CACHE_TTL_SECONDS = yaml_config["semantic_cache"]["ttl_seconds"]
+
+    # --- settings.yaml: evaluation ---
+    JUDGE_MODEL = yaml_config["evals"]["judge_model"]
+    EVAL_DATASET_NAME = yaml_config["evals"]["dataset_name"]
+
     # --- settings.yaml: retrieval ---
     TOP_K = yaml_config["retrieval"]["top_k"]
     RERANK_CANDIDATE_K = yaml_config["retrieval"]["rerank_candidate_k"]
 
 
 settings = Settings()
+
+# The values guardrails.provider may have in settings.yaml.
+GUARDRAIL_PROVIDERS = ("azure_content_safety", "none")
 
 
 def check_settings() -> None:
@@ -91,6 +122,13 @@ def check_settings() -> None:
         "QDRANT_URL",
         "QDRANT_API_KEY",
     ]
+    if settings.GUARDRAIL_PROVIDER not in GUARDRAIL_PROVIDERS:
+        raise SystemExit(
+            f"guardrails.provider in settings.yaml must be one of {', '.join(GUARDRAIL_PROVIDERS)}, "
+            f"not {settings.GUARDRAIL_PROVIDER!r}"
+        )
+    if settings.GUARDRAIL_PROVIDER == "azure_content_safety":
+        required.append("CONTENT_SAFETY_ENDPOINT")  # the key is optional (identity sign-in)
     missing = [name for name in required if not getattr(settings, name)]
     if missing:
         raise SystemExit(f"Missing required settings in .env: {', '.join(missing)}")
