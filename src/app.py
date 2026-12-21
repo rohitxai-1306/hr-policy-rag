@@ -7,8 +7,8 @@ Run from the project root:
 The collection must already be filled: run python -m src.cli.ingest once first.
 Logs go to logs/app.log only (the terminal stays quiet). Everything the CLI chat does is here
 too: memory per conversation, a new conversation, the agent's debug steps, friendly errors.
-Progress and the reasoning summary are shown live; the answer appears once the safety check has passed it.
-A question or answer blocked by the safety check is shown as a warning.
+The answer is shown as it is written, with live progress and the reasoning summary. If the safety check blocks
+it, the text is swapped for a warning.
 Under each answer: the policy passages it used (Sources) and thumbs up / down buttons.
 """
 
@@ -255,7 +255,7 @@ def render_history() -> None:
 
 
 def answer_question(agent, question: str) -> None:
-    """Ask the agent and show the answer, with live progress and reasoning. A blocked question or answer is a warning."""
+    """Ask the agent and show the answer as it is written. A blocked question or answer becomes a warning."""
     st.session_state.messages.append({"role": "user", "content": question})
     with st.chat_message("user", avatar="🧑"):
         st.markdown(question)
@@ -264,11 +264,10 @@ def answer_question(agent, question: str) -> None:
         started = time.perf_counter()
         status = st.status("Working on it...", expanded=True)  # the progress lines appear inside this box
         reasoning_box = status.empty()  # the reasoning summary grows here
-        steps, sources, reasoning, usage, run_id = [], [], "", {}, ""
+        answer_box = st.empty()  # the answer grows here
+        steps, sources, reasoning, answer, usage, run_id = [], [], "", "", {}, ""
 
-        def answer_pieces():
-            """Send progress and reasoning to the status box; hand the answer text back."""
-            nonlocal reasoning, usage, run_id
+        try:
             for event in stream_answer(agent, question, st.session_state.thread_id):
                 if event.kind == "progress":
                     steps.append(event.text)
@@ -278,13 +277,13 @@ def answer_question(agent, question: str) -> None:
                     reasoning_box.markdown(reasoning)
                 elif event.kind == "sources":
                     sources.extend(item for item in event.sources if item not in sources)  # one search can repeat another
-                elif event.kind == "usage":
-                    usage, run_id = event.usage, event.run_id
+                elif event.kind == "token":
+                    answer += event.text
+                    answer_box.markdown(answer)
+                elif event.kind == "replace":  # the safety check blocked the answer: swap the text
+                    answer = event.text
                 else:
-                    yield event.text
-
-        try:
-            answer = "".join(answer_pieces())
+                    usage, run_id = event.usage, event.run_id
             seconds = time.perf_counter() - started
             if answer == INPUT_BLOCKED_MESSAGE:
                 # The agent forgot this question, so keep it out of the saved chat too.
@@ -294,9 +293,9 @@ def answer_question(agent, question: str) -> None:
             blocked = answer == OUTPUT_BLOCKED_MESSAGE
             status.update(label="Blocked" if blocked else "Done", state="error" if blocked else "complete", expanded=False)
             if blocked:
-                st.warning(answer)
+                answer_box.warning(answer)
             else:
-                st.markdown(answer)
+                answer_box.markdown(answer)
             st.markdown(f'<div class="answer-meta">{format_meta(seconds, usage)}</div>', unsafe_allow_html=True)
             st.session_state.messages.append(
                 {
