@@ -16,6 +16,7 @@ from langchain.agents.middleware import (
 )
 from langchain_core.language_models import BaseChatModel
 
+from src.agent.hr_assistant.cache_middleware import cache_lookup, cache_store
 from src.agent.hr_assistant.guardrail_middleware import screen_answer, screen_question
 from src.agent.hr_assistant.prompts import SYSTEM_PROMPT
 from src.utils.exceptions import AgentError, AppError
@@ -68,6 +69,9 @@ def create_hr_agent(llm: BaseChatModel, tools: list, checkpointer=None, debug: b
             middleware=[
                 # Safety checks (Azure Content Safety): the question before the agent runs, the answer after.
                 screen_question,
+                # Semantic cache: a repeated first question gets the saved answer. Saving runs after the answer check.
+                cache_lookup,
+                cache_store,
                 screen_answer,
                 # A refusal from the model is raised as an error, not shown as an answer.
                 ModelRefusalMiddleware(),

@@ -155,7 +155,7 @@ Streamlit app and the terminal chat each draw those events their own way.
 | `guardrails.provider` | `azure_content_safety` | `none` turns the guardrails off; otherwise needs `CONTENT_SAFETY_ENDPOINT` in `.env` |
 | `guardrails.api_version` | `2024-09-01` | Content Safety API version. The beta SDK's default is rejected by the service, so it is pinned |
 | `guardrails.fail_open_input` / `fail_open_output` | `false` / `true` | What happens when the screening service itself fails |
-| `semantic_cache.*` | 0.93 / 500 / 3600 s | Similarity threshold, size and lifetime of the semantic cache *(config only for now)* |
+| `semantic_cache.*` | 0.93 / 500 / 3600 s | Similarity threshold, size and lifetime of the semantic cache (only first questions are cached) |
 | `evals.judge_model` | `anthropic/claude-sonnet-5.5` | Model that grades answers in the evaluations *(config only for now)* |
 
 ## 📝 Notes
