@@ -7,7 +7,8 @@ Run from the project root:
 The collection must already be filled: run python -m src.cli.ingest once first.
 Logs go to logs/app.log only (the terminal stays quiet). Everything the CLI chat does is here
 too: memory per conversation, a new conversation, the agent's debug steps, friendly errors.
-The answer is streamed as it is written, with live progress, the reasoning summary and token counts.
+Progress and the reasoning summary are shown live; the answer appears once the safety check has passed it.
+A question or answer blocked by the safety check is shown as a warning.
 Under each answer: the policy passages it used (Sources) and thumbs up / down buttons.
 """
 
@@ -22,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import streamlit as st  # noqa: E402
 
+from src.agent.hr_assistant.guardrail_middleware import INPUT_BLOCKED_MESSAGE, OUTPUT_BLOCKED_MESSAGE  # noqa: E402
 from src.core.config import check_settings, settings  # noqa: E402
 from src.service.retrieval.retrieval_pipeline import build_agent  # noqa: E402
 from src.service.retrieval.streaming import stream_answer  # noqa: E402
@@ -158,6 +160,8 @@ def render_sidebar() -> bool:
         with st.expander("🛡️ Built-in safeguards"):
             for feature in SAFETY_FEATURES:
                 st.markdown(f"- {feature}")
+            if settings.GUARDRAIL_PROVIDER != "none":
+                st.markdown("- Questions and answers are checked by Azure AI Content Safety")
 
         st.divider()
         debug = st.toggle(
@@ -238,6 +242,8 @@ def render_history() -> None:
         with st.chat_message(message["role"], avatar=avatar):
             if message.get("is_error"):
                 st.error(message["content"])
+            elif message.get("is_blocked"):
+                st.warning(message["content"])
             else:
                 st.markdown(message["content"])
             render_how_it_answered(message.get("steps", []), message.get("reasoning", ""))
@@ -249,7 +255,7 @@ def render_history() -> None:
 
 
 def answer_question(agent, question: str) -> None:
-    """Ask the agent and show the answer as it is written, with live progress and reasoning."""
+    """Ask the agent and show the answer, with live progress and reasoning. A blocked question or answer is a warning."""
     st.session_state.messages.append({"role": "user", "content": question})
     with st.chat_message("user", avatar="🧑"):
         st.markdown(question)
@@ -261,7 +267,7 @@ def answer_question(agent, question: str) -> None:
         steps, sources, reasoning, usage, run_id = [], [], "", {}, ""
 
         def answer_pieces():
-            """Send progress and reasoning to the status box; hand the answer text to st.write_stream."""
+            """Send progress and reasoning to the status box; hand the answer text back."""
             nonlocal reasoning, usage, run_id
             for event in stream_answer(agent, question, st.session_state.thread_id):
                 if event.kind == "progress":
@@ -278,14 +284,25 @@ def answer_question(agent, question: str) -> None:
                     yield event.text
 
         try:
-            answer = st.write_stream(answer_pieces())
+            answer = "".join(answer_pieces())
             seconds = time.perf_counter() - started
-            status.update(label="Done", state="complete", expanded=False)
+            if answer == INPUT_BLOCKED_MESSAGE:
+                # The agent forgot this question, so keep it out of the saved chat too.
+                st.session_state.messages.pop()
+                st.session_state.notice = answer  # shown once after the page redraws
+                return
+            blocked = answer == OUTPUT_BLOCKED_MESSAGE
+            status.update(label="Blocked" if blocked else "Done", state="error" if blocked else "complete", expanded=False)
+            if blocked:
+                st.warning(answer)
+            else:
+                st.markdown(answer)
             st.markdown(f'<div class="answer-meta">{format_meta(seconds, usage)}</div>', unsafe_allow_html=True)
             st.session_state.messages.append(
                 {
                     "role": "assistant",
                     "content": answer,
+                    "is_blocked": blocked,
                     "seconds": seconds,
                     "steps": steps,
                     "reasoning": reasoning,
@@ -326,7 +343,11 @@ def main() -> None:
         st.stop()
 
     render_history()
-    if not st.session_state.messages:
+    notice = st.session_state.pop("notice", None)
+    if notice:
+        with st.chat_message("assistant", avatar="🤖"):
+            st.warning(notice)
+    if not st.session_state.messages and not notice:
         render_welcome()
 
     typed = st.chat_input("Ask a question about HR policy...")
