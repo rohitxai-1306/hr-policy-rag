@@ -127,10 +127,12 @@ src/
 ├── gateway/              model client
 ├── cli/                  ingest and chat commands
 ├── utils/                logging, tracing, feedback, errors
-├── app.py                Streamlit UI
+├── app.py                Streamlit chat page
+├── ui/                   Streamlit sidebar, messages and chat state
 └── studio.py             LangGraph Studio graph
 data/                     sample HR policies (+ unrelated "noise" files)
 docs/commands/            Azure setup commands
+.streamlit/config.toml    app theme (light and dark)
 ```
 
 How a streamed answer is built: the agent runs as usual, and `service/retrieval/streaming.py` turns

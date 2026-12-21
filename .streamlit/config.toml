@@ -1,0 +1,45 @@
+# Look of the HR assistant. Light and dark both work; the user picks in the app's Settings menu.
+
+[theme]
+baseRadius = "10px"
+buttonRadius = "10px"
+showWidgetBorder = true
+showSidebarBorder = true
+font = "'Inter':https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+baseFontSize = 15
+headingFontWeights = [700, 600, 600, 600, 600, 600]
+metricValueFontSize = "1.5rem"
+metricValueFontWeight = 600
+paddingTop = "2rem"
+
+[theme.light]
+primaryColor = "#4F46E5"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F5F5FB"
+textColor = "#1F2430"
+borderColor = "#E3E4F0"
+linkColor = "#4338CA"
+
+[theme.dark]
+primaryColor = "#6366F1"
+backgroundColor = "#0F1220"
+secondaryBackgroundColor = "#181C30"
+textColor = "#E7E9F5"
+borderColor = "#2A2F4A"
+linkColor = "#A5B4FC"
+
+[theme.light.sidebar]
+backgroundColor = "#F5F5FB"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#1F2430"
+borderColor = "#E3E4F0"
+primaryColor = "#4F46E5"
+linkColor = "#4338CA"
+
+[theme.dark.sidebar]
+backgroundColor = "#141829"
+secondaryBackgroundColor = "#1D2238"
+textColor = "#E7E9F5"
+borderColor = "#2A2F4A"
+primaryColor = "#6366F1"
+linkColor = "#A5B4FC"
