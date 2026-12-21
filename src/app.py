@@ -28,6 +28,7 @@ from src.agent.hr_assistant.guardrail_middleware import INPUT_BLOCKED_MESSAGE, O
 from src.core.config import check_settings, settings  # noqa: E402
 from src.service.retrieval.retrieval_pipeline import build_agent  # noqa: E402
 from src.service.retrieval.streaming import stream_answer  # noqa: E402
+from src.ui.live import LiveAnswer  # noqa: E402
 from src.ui.messages import render_message  # noqa: E402
 from src.ui.sidebar import render_sidebar  # noqa: E402
 from src.ui.state import APP_TITLE, current_messages, init_state  # noqa: E402
@@ -74,63 +75,49 @@ def answer_question(agent, question: str, chat_id: str, show_reasoning: bool) ->
         st.markdown(question)
 
     with st.chat_message("assistant"):
-        started = time.perf_counter()
-        status = st.status(":shimmer[Working on it]", type="compact", expanded=True)  # progress lines appear here
-        reasoning_box = status.empty()  # the reasoning summary grows here
-        answer_box = st.empty()  # the answer grows here
-        steps, sources, reasoning, answer, usage, run_id = [], [], "", "", {}, ""
-        from_cache = False
-
+        live = LiveAnswer(show_reasoning)
+        usage, run_id, sources = {}, "", []
         try:
             for event in stream_answer(agent, question, chat_id):
                 if event.kind == "progress":
-                    steps.append(event.text)
-                    status.write(f"- {event.text}")
+                    live.progress(event.text)
                 elif event.kind == "reasoning":
-                    reasoning += event.text
-                    if show_reasoning:
-                        reasoning_box.markdown(reasoning)
+                    live.add_reasoning(event.text)
                 elif event.kind == "sources":
                     sources.extend(item for item in event.sources if item not in sources)  # one search can repeat another
-                elif event.kind == "token":
-                    answer += event.text
-                    answer_box.markdown(answer)
                 elif event.kind == "cached":
-                    from_cache = True
+                    live.mark_cached()
+                elif event.kind == "token":
+                    live.add_text(event.text)
                 elif event.kind == "replace":  # the safety check blocked the answer: swap the text
-                    answer = event.text
+                    live.replace_text(event.text)
                 else:
                     usage, run_id = event.usage, event.run_id
-            seconds = time.perf_counter() - started
-            if answer == INPUT_BLOCKED_MESSAGE:
+            if live.answer == INPUT_BLOCKED_MESSAGE:
                 # The agent forgot this question, so keep it out of the saved chat too.
                 messages.pop()
-                st.session_state.notice = answer  # shown once after the page redraws
+                st.session_state.notice = live.answer  # shown once after the page redraws
                 return
-            blocked = answer == OUTPUT_BLOCKED_MESSAGE
-            label = "Blocked by the safety check" if blocked else "Found a saved answer" if from_cache else "How it answered"
-            status.update(label=label, state="error" if blocked else "complete", expanded=False)
-            if blocked:
-                answer_box.warning(answer)
-            else:
-                answer_box.markdown(answer)
+            blocked = live.answer == OUTPUT_BLOCKED_MESSAGE
+            live.finish(blocked)
             messages.append(
                 {
                     "id": uuid.uuid4().hex,
                     "role": "assistant",
-                    "content": answer,
+                    "content": live.answer,
                     "is_blocked": blocked,
-                    "from_cache": from_cache,
-                    "seconds": seconds,
-                    "steps": steps,
-                    "reasoning": reasoning,
+                    "from_cache": live.from_cache,
+                    "seconds": time.perf_counter() - live.started,
+                    "thought_seconds": live.thought_seconds,
+                    "steps": live.steps,
+                    "reasoning": live.reasoning,
                     "sources": sources,
                     "usage": usage,
                     "run_id": run_id,
                 }
             )
         except AppError as error:
-            status.update(label="Failed", state="error", expanded=False)
+            live.fail()
             message = f"Sorry, something went wrong ({error}). Please try again."
             st.error(message)
             messages.append({"id": uuid.uuid4().hex, "role": "assistant", "content": message, "is_error": True})

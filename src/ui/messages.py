@@ -2,6 +2,7 @@
 
 import streamlit as st
 
+from src.ui.live import thought_label
 from src.utils.feedback import send_feedback
 
 
@@ -19,16 +20,21 @@ def meta_line(message: dict) -> str:
     return text
 
 
-def render_steps(steps: list[str], reasoning: str) -> None:
-    """A collapsed toggle with what the agent did and, if asked for, its reasoning summary."""
+def render_steps(message: dict, show_reasoning: bool) -> None:
+    """The collapsed 'Thought for N seconds' toggle: the reasoning summary and the search lines, as steps."""
+    steps = message.get("steps", [])
+    reasoning = message.get("reasoning", "") if show_reasoning else ""
     if not steps and not reasoning:
         return
-    with st.status("How it answered", type="compact", state="complete"):
-        for step in steps:
-            st.markdown(f"- {step}")
+    seconds = message.get("thought_seconds")
+    with st.status(thought_label(seconds) if seconds is not None else "How it answered", type="compact", state="complete"):
         if reasoning:
-            st.markdown("**Reasoning summary**")
-            st.markdown(reasoning)
+            with st.status("Reasoning", type="step", state="complete"):
+                st.markdown(reasoning)
+        if steps:
+            with st.status("Searching the policies", type="step", state="complete"):
+                for step in steps:
+                    st.markdown(f"- {step}")
 
 
 def render_sources(sources: list[dict]) -> None:
@@ -79,7 +85,7 @@ def render_message(message: dict, chat_id: str, show_reasoning: bool) -> None:
         return
 
     with st.chat_message("assistant"):
-        render_steps(message.get("steps", []), message.get("reasoning", "") if show_reasoning else "")
+        render_steps(message, show_reasoning)
         if message.get("is_error"):
             st.error(message["content"])
         elif message.get("is_blocked"):
