@@ -134,7 +134,7 @@ docs/commands/            Azure setup commands
 ```
 
 How a streamed answer is built: the agent runs as usual, and `service/retrieval/streaming.py` turns
-its stream into five simple events (`progress`, `reasoning`, `token`, `sources`, `usage`). The
+its stream into six simple events (`progress`, `reasoning`, `token`, `replace`, `sources`, `usage`). The
 Streamlit app and the terminal chat each draw those events their own way.
 
 ## ⚙️ Settings
