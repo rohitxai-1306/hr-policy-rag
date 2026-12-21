@@ -35,8 +35,8 @@ NOT_FOUND = "NOT_FOUND: no relevant HR policy content matched this question."
 def create_guarded_search_tool(vector_store: QdrantVectorStore):
     """Return a tool that searches the HR policy categories and reranks the results."""
 
-    @tool
-    def search_hr_policy(question: str, runtime: ToolRuntime) -> str:
+    @tool(response_format="content_and_artifact")  # the text goes to the model, the passages are kept beside it
+    def search_hr_policy(question: str, runtime: ToolRuntime) -> tuple[str, list[dict]]:
         """Search the HR policy documents for information about leave, work from home,
         probation, notice period, reimbursement, code of conduct, holidays,
         maternity and paternity leave, travel expenses, or the exit process.
@@ -71,24 +71,20 @@ def create_guarded_search_tool(vector_store: QdrantVectorStore):
         # Scope layer 2: the best passage is too weak a match, so report "not found".
         if not top_chunks or best_score < settings.RELEVANCE_THRESHOLD:
             progress("No passage was relevant enough")
-            return NOT_FOUND
+            return NOT_FOUND, []
 
         sources = sorted({chunk.metadata.get("source", "unknown") for chunk in top_chunks})
         progress(f"Using: {', '.join(sources)}")
-        progress(
+        passages = [
             {
-                "sources": [
-                    {
-                        "source": chunk.metadata.get("source", "unknown"),
-                        "text": chunk.page_content,
-                        "score": chunk.metadata.get("relevance_score"),
-                    }
-                    for chunk in top_chunks
-                ]
+                "source": chunk.metadata.get("source", "unknown"),
+                "text": chunk.page_content,
+                "score": chunk.metadata.get("relevance_score"),
             }
-        )
-        return "\n\n".join(
-            f"[Source: {chunk.metadata.get('source', 'unknown')}]\n{chunk.page_content}" for chunk in top_chunks
-        )
+            for chunk in top_chunks
+        ]
+        progress({"sources": passages})
+        text = "\n\n".join(f"[Source: {passage['source']}]\n{passage['text']}" for passage in passages)
+        return text, passages  # the passages are saved on the tool message, so the cache can reuse them
 
     return search_hr_policy

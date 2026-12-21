@@ -35,17 +35,18 @@ def cache_lookup(state, runtime):
 
     vector = embed(questions[-1].text)
     too_old = time.monotonic() - settings.SEMANTIC_CACHE_TTL_SECONDS
-    best_score, best_answer = 0.0, None
+    best_score, best_entry = 0.0, None
     for entry in saved:
         score = float(vector @ entry["vector"])  # 1.0 = same meaning, 0 = unrelated
         if entry["stored_at"] >= too_old and score > best_score:
-            best_score, best_answer = score, entry["answer"]
+            best_score, best_entry = score, entry
 
     if best_score < settings.SEMANTIC_CACHE_THRESHOLD:
         return None
     logger.info("Answered from the cache", extra={"event": "cache_hit", "score": round(best_score, 3)})
+    runtime.stream_writer({"sources": best_entry["sources"]})  # the chat screens show them like after a real search
     return {
-        "messages": [AIMessage(content=best_answer, additional_kwargs={"from_cache": True})],
+        "messages": [AIMessage(content=best_entry["answer"], additional_kwargs={"from_cache": True})],
         "jump_to": "end",
     }
 
@@ -56,12 +57,12 @@ def cache_store(state, runtime):
     messages = state["messages"]
     questions = [message for message in messages if message.type == "human"]
     answer = messages[-1]
-    found_policy_text = any(m.type == "tool" and m.text.startswith("[Source:") for m in messages)
+    sources = [passage for m in messages if m.type == "tool" for passage in (m.artifact or [])]
 
     if len(questions) != 1 or answer.additional_kwargs.get("from_cache"):
         return None  # a follow-up, or an answer that came from the cache already
-    if not found_policy_text or answer.text in (INPUT_BLOCKED_MESSAGE, OUTPUT_BLOCKED_MESSAGE):
+    if not sources or answer.text in (INPUT_BLOCKED_MESSAGE, OUTPUT_BLOCKED_MESSAGE):
         return None  # a refusal, an error or a "not found" is never saved
 
-    saved.append({"vector": embed(questions[0].text), "answer": answer.text, "stored_at": time.monotonic()})
+    saved.append({"vector": embed(questions[0].text), "answer": answer.text, "sources": sources, "stored_at": time.monotonic()})
     return None
