@@ -1,41 +1,31 @@
 # 12. Containerization and Container Apps
 
-> **Status: plan.** The project has no Dockerfile and nothing is deployed, so the steps below are untested.
+> **Status: not tested.** The `Dockerfile` is written, but the image has not been built and nothing is deployed.
 
 ## Idea
 
 - A container image packs the app and its libraries, so it runs the same everywhere.
 - Azure Container Apps runs that image and gives it an HTTPS address.
 
-## Suggested `Dockerfile`
+## The files
 
-```dockerfile
-FROM python:3.12-slim
-WORKDIR /app
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-ENV FASTEMBED_CACHE_PATH=/app/.fastembed
-RUN python -c "from langchain_qdrant import FastEmbedSparse; FastEmbedSparse(model_name='Qdrant/bm25')"
-COPY . .
-EXPOSE 8501
-CMD ["streamlit", "run", "src/app.py", "--server.port=8501", "--server.address=0.0.0.0", "--server.headless=true"]
+- `Dockerfile` in the project root builds the image, and its comments explain each step.
+- It installs the libraries, downloads the keyword model, and runs the app as a normal user on port 8501.
+- `.dockerignore` keeps `.env`, logs and local folders out of the build.
+
+## Run it on your machine
+
+```powershell
+docker build -t hr-policy-app .
 ```
 
-- The `FastEmbedSparse` line downloads the keyword model into the image, so the first start is faster.
-
-## Suggested `.dockerignore`
-
-```text
-.env
-.env.*
-.venv
-.git
-logs
-results
-__pycache__
+```powershell
+docker run --env-file .env -p 8501:8501 hr-policy-app
 ```
 
-- This keeps your secrets out of the image.
+- Then open `http://localhost:8501`.
+- Docker reads `.env` literally, so write the values without quotes.
+- Inside a container there is no `az login`, so set `CONTENT_SAFETY_KEY` for a local run.
 
 ## Deploy
 
@@ -53,7 +43,7 @@ az containerapp up --name hr-policy-app --resource-group <group> --location <reg
 - A Container Apps secret can point to Key Vault with `keyvaultref:<secret-uri>,identityref:<identity-id>`.
 - An environment variable reads that secret with `secretref:<secret-name>`.
 - Plain values, such as endpoints, can be normal environment variables.
-- Change `langsmith.agent_environment` from `local` for the deployed app.
+- Set `LANGSMITH_AGENT_ENVIRONMENT` (for example `production`), so deployed traces are kept apart from `local` ones.
 
 ## Scale
 

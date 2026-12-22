@@ -67,7 +67,7 @@ class Settings:
     LANGSMITH_API_KEY = os.getenv("LANGSMITH_API_KEY")
     LANGSMITH_ENDPOINT = os.getenv("LANGSMITH_ENDPOINT")
     LANGSMITH_AGENT_ID = yaml_config["langsmith"]["agent_id"]
-    LANGSMITH_AGENT_ENVIRONMENT = yaml_config["langsmith"]["agent_environment"]
+    LANGSMITH_AGENT_ENVIRONMENT = os.getenv("LANGSMITH_AGENT_ENVIRONMENT", yaml_config["langsmith"]["agent_environment"])
 
     # --- OpenRouter ---
     OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")

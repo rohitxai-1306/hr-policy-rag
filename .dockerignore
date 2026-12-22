@@ -1,0 +1,28 @@
+# Files Docker must not send into the build.
+
+# Secrets
+.env
+.env.*
+**/.env
+.streamlit/secrets.toml
+
+# Docs and diagrams
+docs
+*.md
+*.excalidraw
+
+# Local tooling files the image does not use
+uv.lock
+pyproject.toml
+langgraph.json
+.python-version
+.gitignore
+
+# Local environment, history and output
+.venv
+.git
+logs
+results
+.claude
+.langgraph_api
+**/__pycache__

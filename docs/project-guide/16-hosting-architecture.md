@@ -42,7 +42,7 @@ flowchart TB
 
 ## To build
 
-- [ ] `Dockerfile` and `.dockerignore`
+- [x] `Dockerfile` and `.dockerignore` (not yet built)
 - [ ] Key Vault secrets and a managed identity
 - [ ] Container app
 - [ ] Entra ID sign-in and assigned users

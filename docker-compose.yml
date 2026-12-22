@@ -1,0 +1,44 @@
+# Docker Compose: run the project's container with short commands, on your own machine.
+# (Azure does not use this file; it only needs the Dockerfile.)
+#
+#   docker compose run --rm ingest   load the documents into Qdrant (once, before the first start)
+#   docker compose up --build        start the chat app at http://localhost:8501   (Ctrl+C stops it)
+#   docker compose down              remove the stopped app container
+#   docker compose run --rm eval     score the answers in LangSmith, then stop
+#
+# Run "docker compose build" after you change the code or requirements.txt, so ingest and eval use it too.
+#
+# All keys come from .env. A container cannot use your "az login", so .env also needs:
+#   AZURE_STORAGE_CONNECTION_STRING   for ingest
+#   CONTENT_SAFETY_KEY                for app and eval
+#
+# Each "service" below is one way of running the same image.
+
+services:
+
+  # The chat app. This is what "docker compose up" starts.
+  app:
+    build: .                    # build the image from the Dockerfile in this folder
+    image: hr-policy-app        # name of the built image, shared by all three services
+    env_file: .env              # pass the keys into the container when it runs
+    ports:
+      # your computer's port : the container's port
+      # 127.0.0.1 means only your computer can open it (the app has no sign-in).
+      - "127.0.0.1:8501:8501"
+    # No "command" here: it uses the one at the end of the Dockerfile (streamlit run).
+
+  # One-time job: upload data/, then chunk, embed and fill Qdrant.
+  ingest:
+    build: .
+    image: hr-policy-app
+    env_file: .env
+    command: python -m src.cli.ingest
+    profiles: [tools]           # "tools" services do not start with "docker compose up"
+
+  # On-demand job: run the 18 evaluation questions. Needs LANGSMITH_API_KEY.
+  eval:
+    build: .
+    image: hr-policy-app
+    env_file: .env
+    command: python -m src.cli.evaluate
+    profiles: [tools]

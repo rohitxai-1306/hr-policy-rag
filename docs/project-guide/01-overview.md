@@ -46,7 +46,7 @@ flowchart LR
 ## Where the project stands
 
 - The app runs on your own machine today.
-- It has no sign-in, no Dockerfile and no Azure deployment yet.
+- It has a `Dockerfile` (not yet built), but no sign-in and no Azure deployment.
 - Documents 11, 12, 13 and 16 describe how to deploy it, and mark what is only a plan.
 
 ## Reading order
