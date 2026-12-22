@@ -27,3 +27,6 @@ logs/
 
 # LangGraph dev server state
 .langgraph_api/
+
+# Red-team run output
+results/

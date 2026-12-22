@@ -134,6 +134,22 @@ python -m src.main                    # demo with sample questions
 langgraph dev                         # LangGraph Studio
 ```
 
+**5. Check that it works and stays safe**
+
+```bash
+python -m src.cli.demo                # 5-step walkthrough: answer, attack blocked, out of scope, cache, memory
+python -m src.cli.redteam             # 18 attacks, each reported as PASS or FAIL
+python -m src.cli.redteam --only multi_turn   # only the attacks whose name contains this text
+python -m src.cli.evaluate            # score the answers with a judge model and upload to LangSmith
+```
+
+- **demo** shows each safeguard working, with the time each answer took and a "from cache" note.
+- **redteam** tries prompt injection, role-play, encoded text, a fake conversation, system prompt extraction, a poisoned
+  policy passage, a multi-turn escalation, another language, harmful requests, personal data and made-up facts. It
+  saves the answers to `results/redteam_results.json`. The PASS or FAIL is a quick word check, so read the answers too.
+- **evaluate** asks 18 questions that have reference answers, and a judge model scores each answer for correctness and
+  groundedness. The scores appear in LangSmith as an experiment. It needs `LANGSMITH_API_KEY`.
+
 ## 📁 Project layout
 
 ```
@@ -143,7 +159,8 @@ src/
 ├── service/retrieval/    Qdrant search, reranker, pipeline, streaming
 ├── core/                 settings (config.py + settings.yaml)
 ├── gateway/              LiteLLM model client and Azure Content Safety guardrails
-├── cli/                  ingest and chat commands
+├── cli/                  commands: ingest, chat, demo, redteam (+ its attack list), evaluate
+├── evaluation/           test questions with reference answers, and the judge that scores the answers
 ├── utils/                logging, tracing, feedback, errors
 ├── app.py                Streamlit chat page
 ├── ui/                   Streamlit sidebar, live answer, messages and chat state
@@ -177,8 +194,9 @@ Streamlit app and the terminal chat each draw those events their own way.
 | `guardrails.fail_open_input` / `fail_open_output` | `false` / `true` | What happens when the screening service itself fails |
 | `guardrails.history_turns` | 5 | How many earlier questions are checked together with the new one (0 to 5) |
 | `guardrails.harm_severity_block_at` | 4 | Harmful content at this level or higher is blocked (2 low, 4 medium, 6 high) |
+| `evals.dataset_name` | `hr-policy-eval` | Name of the LangSmith dataset the evaluation uses |
 | `semantic_cache.threshold` / `max_entries` / `ttl_seconds` | 0.93 / 500 / 3600 | Similarity needed for a hit, how many answers are kept, and how long (only first questions are cached) |
-| `evals.judge_model` | `anthropic/claude-sonnet-5.5` | Model that grades answers in the evaluations *(config only for now)* |
+| `evals.judge_model` | `anthropic/claude-sonnet-5.5` | Model that scores the answers in `python -m src.cli.evaluate` (called through OpenRouter) |
 
 ## 📝 Notes
 
@@ -188,5 +206,7 @@ Streamlit app and the terminal chat each draw those events their own way.
   **Settings > Clear saved answers** in the sidebar, or old answers can be shown for up to an hour.
 - The answer text is shown before the output safety check has finished. If the check blocks it, the text is swapped for a warning.
 - The theme is in `.streamlit/config.toml`; Streamlit's own Settings menu switches between light and dark.
+- The evaluation and the red-team run clear the saved answers first, so they test the real search and not the cache.
+- `results/` (red-team output) is not committed.
 - The sample documents in `data/` are fictional.
 - The `data/noise/` files are unrelated company documents, used to show that retrieval ignores off-topic content.
