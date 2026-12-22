@@ -21,7 +21,7 @@ from functools import lru_cache
 from langchain_core.documents import Document
 from langchain_qdrant import FastEmbedSparse, QdrantVectorStore, RetrievalMode
 from qdrant_client import QdrantClient
-from qdrant_client.models import FieldCondition, Filter, MatchAny, PayloadSchemaType
+from qdrant_client.models import FieldCondition, Filter, HasIdCondition, MatchAny, PayloadSchemaType
 
 from src.core.config import settings
 from src.ingestion.embedding.embedding import get_embeddings_model
@@ -117,6 +117,10 @@ def build_vector_store(
 ) -> QdrantVectorStore:
     """Embed every chunk and upsert it into a Qdrant Cloud collection.
 
+    `chunks` is the whole content of the collection: any other point in it is deleted, so text from
+    an edited or removed document does not stay behind. The delete runs after the upsert, so a
+    failed run keeps the old data.
+
     Both dense (meaning) and sparse (keyword) vectors are stored, so the collection
     can be opened in hybrid mode by load_vector_store().
     """
@@ -124,13 +128,14 @@ def build_vector_store(
         logger.error("No chunks to store", extra={"event": "build_skipped", "collection": collection_name})
         raise VectorStoreError("no chunks to store in the vector store")
 
+    ids = [stable_chunk_id(chunk) for chunk in chunks]
     try:
         vector_store = QdrantVectorStore.from_documents(
             documents=chunks,
             embedding=get_embeddings_model(),
             sparse_embedding=FastEmbedSparse(model_name=SPARSE_MODEL_NAME),
             retrieval_mode=RetrievalMode.HYBRID,
-            ids=[stable_chunk_id(chunk) for chunk in chunks],
+            ids=ids,
             url=settings.QDRANT_URL,
             api_key=settings.QDRANT_API_KEY,
             check_compatibility=False,  # the server is newer than the client; search still works
@@ -143,6 +148,12 @@ def build_vector_store(
             collection_name=collection_name,
             field_name=CATEGORY_FIELD,
             field_schema=PayloadSchemaType.KEYWORD,
+        )
+
+        # Remove the old points: every point that is not one of the chunks just stored.
+        vector_store.client.delete(
+            collection_name=collection_name,
+            points_selector=Filter(must_not=[HasIdCondition(has_id=ids)]),
         )
     except Exception as error:  # embedding, connection and Qdrant errors
         logger.error(
