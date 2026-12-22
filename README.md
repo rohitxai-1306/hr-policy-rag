@@ -150,6 +150,40 @@ python -m src.cli.evaluate            # score the answers with a judge model and
 - **evaluate** asks 18 questions that have reference answers, and a judge model scores each answer for correctness and
   groundedness. The scores appear in LangSmith as an experiment. It needs `LANGSMITH_API_KEY`.
 
+## 🐳 Run with Docker
+
+Needs Docker Desktop and a filled `.env`. A container cannot use your `az login`, so `.env` also needs
+`AZURE_STORAGE_CONNECTION_STRING` (for ingest) and `CONTENT_SAFETY_KEY` (for the app and the evaluation).
+
+```bash
+docker compose run --rm ingest   # load the documents into Qdrant (once)
+docker compose up --build        # chat app at http://localhost:8501
+docker compose run --rm eval     # score the answers in LangSmith
+```
+
+The port is open to your own computer only, because the app has no sign-in of its own.
+
+## ☁️ Deploy to Azure
+
+The app runs on **Azure Container Apps** behind **Microsoft Entra ID** sign-in. The image lives in Azure Container
+Registry, the keys in Key Vault, and a managed identity lets the app read both.
+
+1. [Deploy commands](docs/commands/deploy-commands.md): registry, key vault, container app, new versions, delete.
+2. [Sign-in commands](docs/commands/entra-id-sign-in-commands.md): turn on sign-in and choose who can use the app.
+3. [How deployment works](docs/learn/how-deployment-works.md): the same steps in simple words, with diagrams.
+
+- Non-secret settings for Azure go in `deploy.env.yaml`, which is not committed.
+- The container registry charges every day, even when the app is stopped. Delete what you do not use.
+- The web app writes its per-question logs to Application Insights, not to the Container Apps log stream.
+
+## 📚 Documentation
+
+| Folder | What is inside |
+| --- | --- |
+| [`docs/project-guide/`](docs/project-guide/01-overview.md) | 17 short pages that explain each part of the project |
+| [`docs/commands/`](docs/commands/) | Commands for Azure setup, deployment and sign-in |
+| [`docs/learn/`](docs/learn/how-deployment-works.md) | Beginner notes on each Azure service used to deploy |
+
 ## 📁 Project layout
 
 ```
@@ -166,8 +200,10 @@ src/
 ├── ui/                   Streamlit sidebar, live answer, messages and chat state
 └── studio.py             LangGraph Studio graph
 data/                     sample HR policies (+ unrelated "noise" files)
-docs/commands/            Azure setup commands
+docs/                     project guide, commands and learning notes
 .streamlit/config.toml    app theme (light and dark)
+Dockerfile                the app's container image
+docker-compose.yml        run the app, ingest and evaluation in containers
 ```
 
 How a streamed answer is built: the agent runs as usual, and `service/retrieval/streaming.py` turns

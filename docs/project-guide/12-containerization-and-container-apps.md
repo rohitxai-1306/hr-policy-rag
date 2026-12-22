@@ -43,6 +43,7 @@ az containerapp up --name hr-policy-app --resource-group <group> --location <reg
 - A Container Apps secret can point to Key Vault with `keyvaultref:<secret-uri>,identityref:<identity-id>`.
 - An environment variable reads that secret with `secretref:<secret-name>`.
 - Plain values, such as endpoints, can be normal environment variables.
+- `deploy.env.yaml` in the project root lists them all, with the command that sends them to the app.
 - Set `LANGSMITH_AGENT_ENVIRONMENT` (for example `production`), so deployed traces are kept apart from `local` ones.
 
 ## Scale

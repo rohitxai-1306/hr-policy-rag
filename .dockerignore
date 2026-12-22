@@ -5,6 +5,7 @@
 .env.*
 **/.env
 .streamlit/secrets.toml
+deploy.env.yaml
 
 # Docs and diagrams
 docs

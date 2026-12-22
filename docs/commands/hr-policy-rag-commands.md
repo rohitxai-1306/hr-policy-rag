@@ -88,6 +88,32 @@ az storage container list \
   --output tsv
 ```
 
+### Switch on the services needed to deploy
+
+Once per subscription, free, a few minutes. Without this, deploy and sign-in commands fail with
+`Subscription ... is not registered for the Microsoft.App resource provider`.
+
+```bash
+az provider register -n Microsoft.App --wait                 # Azure Container Apps
+```
+
+```bash
+az provider register -n Microsoft.ContainerRegistry --wait   # stores the app image
+```
+
+```bash
+az provider register -n Microsoft.KeyVault --wait            # keeps the keys
+```
+
+```bash
+# Check: each line should say "Registered"
+for p in Microsoft.App Microsoft.ContainerRegistry Microsoft.KeyVault; do
+  echo "$p: $(az provider show -n $p --query registrationState --output tsv)"
+done
+```
+
+This only switches the services on: it creates nothing. For sign-in, see [Entra ID sign-in commands](entra-id-sign-in-commands.md).
+
 ## 2. Storage access (check only; create if missing)
 
 ```bash
